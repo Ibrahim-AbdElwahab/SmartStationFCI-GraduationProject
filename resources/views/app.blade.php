@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Smart Station — طريقك لطاقة أذكى</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Cairo', 'sans-serif']
+                    },
+                    colors: {
+                        brand: {
+                            DEFAULT: '#0E663A',
+                            dark: '#094D2B',
+                            light: '#EDF6F1',
+                            mint: '#E3F2EA',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #F8FAF9;
+            color: #1E293B;
+        }
+
+        .leaflet-container {
+            font-family: 'Cairo', sans-serif;
+            z-index: 1;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen flex flex-col">
+    <div id="app" class="flex-1 flex flex-col">
+
+        <!-- ==================== 1. CUSTOMER PORTAL NAVBAR ==================== -->
+        <header v-if="portal === 'customer'" class="bg-white border-b border-slate-200 sticky top-0 z-30">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between gap-4">
+                <!-- Logo (Right in RTL) -->
+                <div @click="goCustomerPage('home')" class="flex items-center gap-2.5 cursor-pointer">
+                    <div class="w-10 h-10 rounded-xl bg-brand-light border border-brand/20 flex items-center justify-center text-brand font-extrabold text-xl">
+                        📍
+                    </div>
+                    <div>
+                        <div class="font-extrabold text-slate-900 text-lg leading-tight">Smart Station</div>
+                        <div class="text-[11px] text-slate-500">طريقك لطاقة أذكى</div>
+                    </div>
+                </div>
+
+                <!-- Navigation Links -->
+                <nav class="hidden md:flex items-center gap-7 text-sm font-semibold text-slate-600">
+                    <button @click="goCustomerPage('home')" :class="customerPage === 'home' ? 'text-brand border-b-2 border-brand pb-1 font-bold' : 'hover:text-brand'">الرئيسية</button>
+                    <button @click="goCustomerPage('stations')" :class="customerPage === 'stations' ? 'text-brand border-b-2 border-brand pb-1 font-bold' : 'hover:text-brand'">المحطات</button>
+                    <button @click="goCustomerPage('map')" :class="customerPage === 'map' ? 'text-brand border-b-2 border-brand pb-1 font-bold' : 'hover:text-brand'">الخريطة</button>
+                    <button @click="goCustomerPage('ai')" :class="customerPage === 'ai' ? 'text-brand border-b-2 border-brand pb-1 font-bold' : 'hover:text-brand'">المساعد الذكي</button>
+                    <button @click="goCustomerPage('feedback')" :class="customerPage === 'feedback' ? 'text-brand border-b-2 border-brand pb-1 font-bold' : 'hover:text-brand'">التقييمات والبلاغات</button>
+                </nav>
+
+                <!-- CTA Button -->
+                <div class="flex items-center gap-2.5">
+                    <button @click="openReservation(selectedStation || stations[0])" class="bg-brand hover:bg-brand-dark text-white text-sm font-bold px-5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2">
+                        <span>📅</span>
+                        <span>احجز دورك</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- ==================== PORTAL HEADER (ADMIN / INVESTOR) ==================== -->
+        <header v-else class="bg-white border-b border-slate-200 sticky top-0 z-30">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-brand-light border border-brand/20 flex items-center justify-center text-brand font-bold text-xl">📍</div>
+                    <div>
+                        <div class="font-extrabold text-slate-900 text-lg leading-tight">Smart Station</div>
+                        <div class="text-[11px] text-slate-500">طريقك لطاقة أذكى</div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-4">
+                    <span class="text-sm text-slate-600 font-semibold">@{{ currentUser?.full_name || 'مسؤول المنصة' }}</span>
+                    <button @click="switchPortal('customer')" class="bg-brand-light hover:bg-brand-mint text-brand font-bold text-sm px-4 py-2 rounded-xl border border-brand/20 transition">
+                        ← العودة إلى الموقع
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- ==================== TOAST NOTIFICATION ==================== -->
+        <div v-if="toast.show" :class="toast.type === 'error' ? 'bg-rose-600' : 'bg-brand'" class="fixed top-24 left-1/2 -translate-x-1/2 z-50 text-white px-6 py-3 rounded-2xl shadow-xl text-sm font-bold flex items-center gap-2">
+            <span>@{{ toast.type === 'error' ? '⚠️' : '✅' }}</span>
+            <span>@{{ toast.message }}</span>
+        </div>
+
+        <!-- ===================================================================== -->
+        <!-- ======================= CUSTOMER PORTAL VIEWS ======================= -->
+        <!-- ===================================================================== -->
+        <main v-if="portal === 'customer'" class="flex-1">
+
+            <!-- 1. HOME PAGE -->
+            <div v-if="customerPage === 'home'" class="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-14">
+                <!-- Hero Section -->
+                <section class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                    <!-- Right Side: Headline & Search -->
+                    <div class="lg:col-span-6 space-y-6">
+                        <span class="inline-block bg-brand-light text-brand text-xs font-bold px-3.5 py-1.5 rounded-full border border-brand/15">
+                            تنقّل أذكى، طاقة أنظف.
+                        </span>
+                        <h1 class="text-4xl sm:text-5xl font-extrabold text-slate-900 leading-tight">
+                            محطتك الذكية، في طريقك
+                        </h1>
+                        <p class="text-slate-600 text-base leading-relaxed">
+                            اعرف أقرب محطة غاز طبيعي أو شحن كهربائي، قارن أوقات الانتظار واحجز دورك قبل ما تتحرك. كل ما تحتاجه لرحلة أسهل، في مكان واحد.
+                        </p>
+
+                        <!-- Fuel Type Toggle -->
+                        <div class="grid grid-cols-2 gap-3">
+                            <button @click="filters.type = filters.type === 'CNG' ? '' : 'CNG'; loadStations()"
+                                :class="filters.type === 'CNG' ? 'bg-brand-light border-brand text-brand font-bold' : 'bg-white border-slate-200 text-slate-700 hover:border-brand/40'"
+                                class="border rounded-xl py-3 px-4 text-sm flex items-center justify-center gap-2 transition">
+                                <span>⛽</span>
+                                <span>محطات الغاز الطبيعي</span>
+                            </button>
+                            <button @click="filters.type = filters.type === 'EV' ? '' : 'EV'; loadStations()"
+                                :class="filters.type === 'EV' ? 'bg-brand-light border-brand text-brand font-bold' : 'bg-white border-slate-200 text-slate-700 hover:border-brand/40'"
+                                class="border rounded-xl py-3 px-4 text-sm flex items-center justify-center gap-2 transition">
+                                <span>⚡</span>
+                                <span>محطات شحن السيارات الكهربائية</span>
+                            </button>
+                        </div>
+
+                        <!-- Location Search Box -->
+                        <div class="bg-white border border-slate-200 rounded-2xl p-2 flex items-center gap-2 shadow-sm">
+                            <span class="pr-3 text-slate-400">📍</span>
+                            <input v-model="filters.search" @keyup.enter="loadStations()" type="text" placeholder="الزقازيق، شارع السادات، أو اسم المحطة..." class="flex-1 text-sm outline-none bg-transparent py-2" />
+                            <button @click="loadStations()" class="bg-brand hover:bg-brand-dark text-white text-sm font-bold px-5 py-2.5 rounded-xl transition">
+                                ابحث بالقرب مني
+                            </button>
+                        </div>
+
+                        <div class="flex items-center gap-4">
+                            <button @click="goCustomerPage('map')" class="bg-brand hover:bg-brand-dark text-white font-bold text-sm px-6 py-3 rounded-xl transition flex items-center gap-2">
+                                <span>استكشف المحطات</span>
+                                <span>←</span>
+                            </button>
+                            <span class="text-xs text-slate-500">اختيارات أوضح، وانتظار أقل</span>
+                        </div>
+                    </div>
+
+                    <!-- Left Side: Interactive Preview Map -->
+                    <div class="lg:col-span-6">
+                        <div class="bg-white p-3 rounded-3xl border border-slate-200 shadow-sm">
+                            <div id="homeMap" class="h-80 sm:h-96 w-full rounded-2xl"></div>
+                            <div class="flex flex-wrap items-center justify-between text-xs text-slate-500 mt-3 px-1 gap-2">
+                                <div class="flex items-center gap-3">
+                                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block"></span> غاز طبيعي</span>
+                                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span> شحن كهربائي</span>
+                                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-600 inline-block"></span> هجين</span>
+                                </div>
+                                <button @click="goCustomerPage('map')" class="text-brand font-bold hover:underline">اكتشف ما حولك على الخريطة ←</button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Nearby Stations Cards -->
+                <section class="space-y-5">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="text-2xl font-extrabold text-slate-900">محطات قريبة منك</h2>
+                            <p class="text-xs text-slate-500 mt-1">اختيارات مرتبة حسب المسافة الفعلية من قاعدة بيانات PostGIS</p>
+                        </div>
+                        <button @click="goCustomerPage('stations')" class="bg-white hover:bg-slate-50 text-brand border border-slate-200 text-sm font-bold px-4 py-2 rounded-xl transition">
+                            عرض كل المحطات ←
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div v-for="st in stations.slice(0, 3)" :key="st.station_id" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-4">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="flex items-center gap-3">
+                                    <div :class="st.station_type === 'EV' ? 'bg-blue-50 text-blue-600' : (st.station_type === 'Hybrid' ? 'bg-amber-50 text-amber-600' : 'bg-brand-light text-brand')" class="w-11 h-11 rounded-xl flex items-center justify-center text-lg font-bold">
+                                        @{{ st.station_type === 'EV' ? '⚡' : (st.station_type === 'Hybrid' ? '🔋' : '⛽') }}
+                                    </div>
+                                    <div>
+                                        <h3 class="font-bold text-slate-900 text-base">@{{ st.name }}</h3>
+                                        <p class="text-xs text-slate-500 mt-0.5">@{{ st.address }}</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center justify-between text-xs pt-2 border-t border-slate-100">
+                                <span class="text-slate-600 font-semibold">@{{ formatType(st.station_type) }} • @{{ st.distance_km ?? '0.5' }} كم</span>
+                                <span :class="crowdBadge(st.latest_queue_status?.queue_category).cls" class="px-2.5 py-1 rounded-full font-bold">
+                                    @{{ crowdBadge(st.latest_queue_status?.queue_category).label }}
+                                </span>
+                            </div>
+
+                            <div class="flex items-center justify-between text-xs text-slate-600">
+                                <span>🕒 انتظار متوقع: <strong>@{{ st.latest_queue_status?.estimated_wait_mins ?? 0 }} دقائق</strong></span>
+                                <span>⭐ <strong>4.8</strong></span>
+                            </div>
+
+                            <button @click="openStationDetails(st.station_id)" class="w-full bg-brand-light hover:bg-brand text-brand hover:text-white font-bold text-sm py-2.5 rounded-xl transition">
+                                عرض التفاصيل ↗
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- How It Works -->
+                <section class="bg-white border border-slate-200 rounded-3xl p-8 text-center space-y-8">
+                    <h2 class="text-2xl font-extrabold text-slate-900">من البحث لحد المحطة، بخطوات بسيطة</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-right">
+                        <div class="bg-slate-50 rounded-2xl p-5 flex items-start gap-3.5">
+                            <div class="w-10 h-10 rounded-xl bg-brand-light text-brand flex items-center justify-center font-bold">📍</div>
+                            <div>
+                                <h3 class="font-bold text-slate-900 text-base">حدّد وجهتك</h3>
+                                <p class="text-xs text-slate-500 mt-1">ابحث بموقعك أو باسم المنطقة ونوع الطاقة.</p>
+                            </div>
+                        </div>
+                        <div class="bg-slate-50 rounded-2xl p-5 flex items-start gap-3.5">
+                            <div class="w-10 h-10 rounded-xl bg-brand-light text-brand flex items-center justify-center font-bold">⚖️</div>
+                            <div>
+                                <h3 class="font-bold text-slate-900 text-base">قارن واختار</h3>
+                                <p class="text-xs text-slate-500 mt-1">شوف المسافة والازدحام ووقت الانتظار المتوقع.</p>
+                            </div>
+                        </div>
+                        <div class="bg-slate-50 rounded-2xl p-5 flex items-start gap-3.5">
+                            <div class="w-10 h-10 rounded-xl bg-brand-light text-brand flex items-center justify-center font-bold">📅</div>
+                            <div>
+                                <h3 class="font-bold text-slate-900 text-base">احجز وانطلق</h3>
+                                <p class="text-xs text-slate-500 mt-1">ثبّت دورك واتجه للمحطة في الوقت المناسب.</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- AI Assistant Banner -->
+                <section class="bg-brand-light border border-brand/20 rounded-3xl p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
+                    <div>
+                        <h2 class="text-2xl font-extrabold text-slate-900">مش عارف تختار؟ خلّي مساعدك يرشّح لك.</h2>
+                        <p class="text-sm text-slate-600 mt-1">قل له أنت فين ومحتاج إيه، وهيقترح عليك محطة مناسبة لطريقك.</p>
+                    </div>
+                    <button @click="goCustomerPage('ai')" class="bg-brand hover:bg-brand-dark text-white font-bold text-sm px-6 py-3.5 rounded-xl transition whitespace-nowrap">
+                        ✨ اسأل المساعد الذكي
+                    </button>
+                </section>
+            </div>
+
+            <!-- 2. STATIONS MAP & ALL STATIONS PAGE -->
+            <div v-if="customerPage === 'map' || customerPage === 'stations'" class="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+                <div>
+                    <div class="text-xs text-brand font-bold mb-1">الرئيسية / @{{ customerPage === 'map' ? 'الخريطة' : 'المحطات' }}</div>
+                    <h1 class="text-3xl font-extrabold text-slate-900">كل المحطات، على خريطتك</h1>
+                    <p class="text-sm text-slate-500 mt-1">اختار المحطة الأنسب لمسارك، وقارن وقت الانتظار قبل ما تتحرك.</p>
+                </div>
+
+                <!-- Filter Bar -->
+                <div class="bg-white border border-slate-200 rounded-2xl p-3 flex flex-wrap items-center gap-3 shadow-sm">
+                    <input v-model="filters.search" type="text" placeholder="🔍 ابحث باسم المحطة أو المنطقة..." class="flex-1 min-w-[200px] bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm outline-none" />
+                    <select v-model="filters.type" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold">
+                        <option value="">النوع: كل المحطات</option>
+                        <option value="CNG">غاز طبيعي (CNG)</option>
+                        <option value="EV">شحن كهربائي (EV)</option>
+                        <option value="Hybrid">محطة هجينة (Hybrid)</option>
+                    </select>
+                    <select v-model="filters.radius" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold">
+                        <option :value="5">المسافة: حتى 5 كم</option>
+                        <option :value="15">المسافة: حتى 15 كم</option>
+                        <option :value="50">المسافة: حتى 50 كم</option>
+                    </select>
+                    <button @click="loadStations()" class="bg-brand hover:bg-brand-dark text-white font-bold text-sm px-6 py-2.5 rounded-xl transition">
+                        تطبيق الفلاتر
+                    </button>
+                </div>
+
+                <!-- Split Layout: List + Interactive Map -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-5 space-y-3 max-h-[540px] overflow-y-auto pl-1">
+                        <div class="flex items-center justify-between text-xs text-slate-500 px-1">
+                            <span class="font-bold text-slate-800 text-sm">@{{ stations.length }} محطات بالقرب منك</span>
+                            <span>الأقرب أولاً ↓</span>
+                        </div>
+
+                        <div v-for="st in stations" :key="st.station_id" @click="openStationDetails(st.station_id)"
+                            class="bg-white border border-slate-200 hover:border-brand rounded-2xl p-4 cursor-pointer transition space-y-3 shadow-sm">
+                            <div class="flex items-start justify-between">
+                                <div class="flex items-center gap-3">
+                                    <div :class="st.station_type === 'EV' ? 'bg-blue-50 text-blue-600' : (st.station_type === 'Hybrid' ? 'bg-amber-50 text-amber-600' : 'bg-brand-light text-brand')" class="w-10 h-10 rounded-xl flex items-center justify-center font-bold">
+                                        @{{ st.station_type === 'EV' ? '⚡' : (st.station_type === 'Hybrid' ? '🔋' : '⛽') }}
+                                    </div>
+                                    <div>
+                                        <h3 class="font-bold text-slate-900 text-sm">@{{ st.name }}</h3>
+                                        <p class="text-xs text-slate-500">@{{ st.address }}</p>
+                                    </div>
+                                </div>
+                                <span :class="crowdBadge(st.latest_queue_status?.queue_category).cls" class="text-[11px] px-2.5 py-0.5 rounded-full font-bold">
+                                    @{{ crowdBadge(st.latest_queue_status?.queue_category).label }}
+                                </span>
+                            </div>
+                            <div class="flex items-center justify-between text-xs text-slate-600 pt-2 border-t border-slate-100">
+                                <span>@{{ formatType(st.station_type) }} • <strong>@{{ st.distance_km ?? '0.5' }} كم</strong></span>
+                                <span>🕒 انتظار متوقع: <strong>@{{ st.latest_queue_status?.estimated_wait_mins ?? 0 }} دقيقة</strong></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-7 bg-white p-3 rounded-3xl border border-slate-200 shadow-sm">
+                        <div id="fullMap" class="h-[500px] w-full rounded-2xl"></div>
+                        <p class="text-[11px] text-slate-500 mt-2 px-1">💡 اضغط في أي مكان على الخريطة لتغيير موقعك وإعادة حساب المسافات من PostGIS.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. STATION DETAILS PAGE -->
+            <div v-if="customerPage === 'details' && selectedStation" class="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <div class="text-xs text-brand font-bold mb-1">الرئيسية / المحطات / @{{ selectedStation.name }}</div>
+                        <div class="flex items-center gap-3">
+                            <h1 class="text-3xl font-extrabold text-slate-900">@{{ selectedStation.name }}</h1>
+                            <span class="bg-brand-light text-brand text-xs font-bold px-3 py-1 rounded-full">@{{ formatType(selectedStation.station_type) }}</span>
+                        </div>
+                        <p class="text-sm text-slate-500 mt-1">📍 @{{ selectedStation.address }}</p>
+                    </div>
+                    <div class="text-left">
+                        <span class="text-xl font-extrabold text-slate-900">⭐ 4.8</span>
+                        <span class="text-xs text-slate-500 mr-1">(@{{ selectedStation.feedbacks?.length || 0 }} تقييم)</span>
+                    </div>
+                </div>
+
+                <!-- Plan Your Visit Card + Station Visual -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-5 bg-white border border-slate-200 rounded-3xl p-6 space-y-5 shadow-sm">
+                        <div class="flex items-center justify-between">
+                            <h2 class="font-extrabold text-lg text-slate-900">خطّط لزيارتك</h2>
+                            <span :class="crowdBadge(selectedStation.latest_queue_status?.queue_category).cls" class="text-xs px-3 py-1 rounded-full font-bold">
+                                @{{ crowdBadge(selectedStation.latest_queue_status?.queue_category).label }}
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="bg-brand-light rounded-2xl p-4">
+                                <div class="text-xs text-slate-600">الانتظار المتوقع</div>
+                                <div class="text-2xl font-extrabold text-brand mt-1">@{{ selectedStation.latest_queue_status?.estimated_wait_mins ?? 0 }} دقائق</div>
+                            </div>
+                            <div class="bg-slate-50 rounded-2xl p-4">
+                                <div class="text-xs text-slate-600">الوصول المتوقع</div>
+                                <div class="text-2xl font-extrabold text-slate-900 mt-1">@{{ Math.max(2, Math.round((selectedStation.distance_km || 1) * 3)) }} دقائق</div>
+                            </div>
+                        </div>
+
+                        <button @click="openReservation(selectedStation)" class="w-full bg-brand hover:bg-brand-dark text-white font-bold py-3.5 rounded-xl transition flex items-center justify-center gap-2">
+                            <span>📅</span>
+                            <span>احجز دورك</span>
+                        </button>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <a :href="`https://www.google.com/maps/search/?api=1&query=${selectedStation.latitude},${selectedStation.longitude}`" target="_blank"
+                                class="border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-sm py-2.5 rounded-xl text-center transition">
+                                🧭 الاتجاهات
+                            </a>
+                            <button @click="goCustomerPage('feedback')" class="border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-sm py-2.5 rounded-xl transition">
+                                🚩 الإبلاغ عن مشكلة
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Station Units & Info Card -->
+                    <div class="lg:col-span-7 bg-white border border-slate-200 rounded-3xl p-6 space-y-5 shadow-sm">
+                        <h2 class="font-extrabold text-lg text-slate-900">كل ما تحتاجه في محطتك</h2>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                            <div v-for="unit in selectedStation.charger_pumps" :key="unit.unit_id" class="bg-slate-50 border border-slate-200/70 rounded-2xl p-4 text-center space-y-1">
+                                <div class="text-xl">@{{ unit.unit_category === 'EV_Charger' ? '⚡' : '⛽' }}</div>
+                                <div class="font-bold text-sm text-slate-900">@{{ unit.connector_or_nozzle_type }}</div>
+                                <div class="text-xs text-brand font-semibold">@{{ unit.power_kw_or_pressure_bar }} @{{ unit.unit_category === 'EV_Charger' ? 'kW' : 'Bar' }} • @{{ unit.availability_status }}</div>
+                            </div>
+                            <div v-for="srv in selectedStation.services" :key="srv.service_id" class="bg-slate-50 border border-slate-200/70 rounded-2xl p-4 text-center space-y-1">
+                                <div class="text-xl">🏪</div>
+                                <div class="font-bold text-sm text-slate-900">@{{ srv.service_type }}</div>
+                                <div class="text-xs text-slate-500">@{{ srv.details || 'متاح' }}</div>
+                            </div>
+                        </div>
+
+                        <div class="bg-brand-light/60 rounded-2xl p-4 flex items-center justify-between text-sm">
+                            <span>🕒 <strong>مواعيد العمل:</strong> @{{ selectedStation.opening_hours?.daily || 'يومياً على مدار 24 ساعة' }}</span>
+                            <span class="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full">• مفتوحة الآن</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Driver Reviews -->
+                <div class="bg-white border border-slate-200 rounded-3xl p-6 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="font-extrabold text-lg text-slate-900">تجارب السائقين</h2>
+                        <button @click="goCustomerPage('feedback')" class="text-brand font-bold text-sm hover:underline">أضف تقييمك ←</button>
+                    </div>
+                    <div v-if="selectedStation.feedbacks?.length" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div v-for="fb in selectedStation.feedbacks" :key="fb.feedback_id" class="bg-slate-50 rounded-2xl p-4 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <strong class="text-sm text-slate-900">@{{ fb.user?.full_name || 'سائق' }}</strong>
+                                <span class="text-amber-500 text-xs">@{{ '⭐'.repeat(fb.rating || 5) }}</span>
+                            </div>
+                            <p class="text-xs text-slate-600 leading-relaxed">@{{ fb.comment_text }}</p>
+                        </div>
+                    </div>
+                    <p v-else class="text-xs text-slate-500">لا توجد تقييمات مسجلة بعد على هذه المحطة. كن أول من يضيف تقييمه!</p>
+                </div>
+            </div>
+
+            <!-- 4. RESERVATION PAGE (2-STEP FLOW) -->
+            <div v-if="customerPage === 'reservation'" class="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+                <div>
+                    <div class="text-xs text-brand font-bold mb-1">المحطات / @{{ bookingStation?.name }} / الحجز</div>
+                    <h1 class="text-3xl font-extrabold text-slate-900">دورك محفوظ، ووقتك أهم</h1>
+                    <p class="text-sm text-slate-500 mt-1">احجز تذكرة دور فورية في قاعدة البيانات (Booking Token).</p>
+                </div>
+
+                <!-- Selected Station Banner -->
+                <div v-if="bookingStation" class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-xl bg-brand-light text-brand flex items-center justify-center text-xl">⛽</div>
+                        <div>
+                            <h3 class="font-bold text-slate-900">@{{ bookingStation.name }}</h3>
+                            <p class="text-xs text-slate-500">@{{ formatType(bookingStation.station_type) }} • @{{ bookingStation.address }}</p>
+                        </div>
+                    </div>
+                    <div class="text-left">
+                        <div class="text-xs text-slate-500">الانتظار المتوقع</div>
+                        <div class="text-lg font-extrabold text-brand">@{{ bookingStation.latest_queue_status?.estimated_wait_mins ?? 0 }} دقائق</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- Step 1: Form -->
+                    <div class="lg:col-span-7 bg-white border border-slate-200 rounded-3xl p-6 space-y-4">
+                        <div class="flex items-center gap-2 text-sm font-bold text-brand">
+                            <span class="w-6 h-6 rounded-full bg-brand text-white flex items-center justify-center text-xs">1</span>
+                            <span>الخطوة 1 • بيانات الحجز</span>
+                        </div>
+
+                        <div class="space-y-3 text-sm">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">اختر المحطة</label>
+                                <select v-model="bookingForm.station_id" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5">
+                                    <option v-for="st in stations" :key="st.station_id" :value="st.station_id">@{{ st.name }}</option>
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">الاسم</label>
+                                    <input v-model="bookingForm.name" type="text" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5" />
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">رقم الهاتف</label>
+                                    <input v-model="bookingForm.phone" type="text" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5" />
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">رقم لوحة السيارة</label>
+                                    <input v-model="bookingForm.plate" type="text" placeholder="س ب ج 1234" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5" />
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">نوع الحجز</label>
+                                    <select v-model="bookingForm.booking_mode" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5">
+                                        <option value="queue_token">حجز دور فوري (Queue Token)</option>
+                                        <option value="scheduled_slot">حجز موعد محدد</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button @click="submitBooking()" class="w-full bg-brand hover:bg-brand-dark text-white font-bold py-3.5 rounded-xl transition">
+                            📅 تأكيد الحجز وإصدار التذكرة
+                        </button>
+                    </div>
+
+                    <!-- Step 2: Confirmation Card -->
+                    <div class="lg:col-span-5 bg-white border border-slate-200 rounded-3xl p-6 flex flex-col justify-between">
+                        <div class="flex items-center gap-2 text-sm font-bold text-slate-500">
+                            <span class="w-6 h-6 rounded-full bg-brand-light text-brand flex items-center justify-center text-xs">2</span>
+                            <span>الخطوة 2 • بطاقة التأكيد</span>
+                        </div>
+
+                        <div v-if="confirmedBooking" class="my-4 text-center space-y-4">
+                            <div class="w-12 h-12 rounded-full bg-brand-light text-brand mx-auto flex items-center justify-center text-2xl">✓</div>
+                            <div>
+                                <h3 class="text-xl font-extrabold text-slate-900">تم تأكيد حجزك بنجاح</h3>
+                                <p class="text-xs text-slate-500">تم حفظ التذكرة في PostgreSQL</p>
+                            </div>
+                            <div class="bg-brand-light border border-brand/20 rounded-2xl p-5">
+                                <div class="text-xs text-slate-600">كود تذكرة الدور</div>
+                                <div class="text-3xl font-extrabold text-brand tracking-wider mt-1" dir="ltr">@{{ confirmedBooking.token_code }}</div>
+                                <div class="text-xs text-brand font-bold mt-2">• الحجز مؤكد (@{{ confirmedBooking.status }})</div>
+                            </div>
+                            <div class="text-xs text-slate-600 space-y-1.5 text-right bg-slate-50 p-4 rounded-2xl">
+                                <div class="flex justify-between"><span>المحطة:</span><strong>@{{ confirmedBooking.station?.name }}</strong></div>
+                                <div class="flex justify-between"><span>اللوحة:</span><strong>@{{ bookingForm.plate }}</strong></div>
+                                <div class="flex justify-between"><span>صلاحية التذكرة:</span><strong dir="ltr">@{{ new Date(confirmedBooking.expires_at).toLocaleTimeString('ar-EG') }}</strong></div>
+                            </div>
+                        </div>
+                        <div v-else class="my-auto text-center py-12 text-xs text-slate-400">
+                            املأ البيانات واضغط "تأكيد الحجز" لإصدار تذكرة دور حقيقية من السيرفر.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. AI ASSISTANT PAGE -->
+            <div v-if="customerPage === 'ai'" class="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+                <div>
+                    <div class="text-xs text-brand font-bold mb-1">الرئيسية / المساعد الذكي</div>
+                    <h1 class="text-3xl font-extrabold text-slate-900">اسأل بطريقتك، واختار محطتك</h1>
+                    <p class="text-sm text-slate-500 mt-1">مساعدك لاختيار محطة مناسبة حسب موقعك، نوع الطاقة ووقت الانتظار المتوقع.</p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- Chat Box -->
+                    <div class="lg:col-span-8 bg-white border border-slate-200 rounded-3xl p-6 flex flex-col justify-between min-h-[460px]">
+                        <div class="space-y-4 overflow-y-auto max-h-80">
+                            <div v-for="(msg, i) in aiMessages" :key="i" :class="msg.from === 'user' ? 'flex justify-start' : 'flex justify-end'">
+                                <div :class="msg.from === 'user' ? 'bg-brand text-white' : 'bg-slate-50 border border-slate-200 text-slate-800'" class="max-w-lg rounded-2xl p-4 text-sm leading-relaxed">
+                                    <p>@{{ msg.text }}</p>
+                                    <div v-if="msg.station" class="mt-3 pt-3 border-t border-slate-200 flex gap-2">
+                                        <button @click="openStationDetails(msg.station.station_id)" class="bg-brand text-white text-xs font-bold px-3.5 py-2 rounded-xl">عرض تفاصيل المحطة ↗</button>
+                                        <button @click="openReservation(msg.station)" class="bg-white border border-slate-300 text-slate-800 text-xs font-bold px-3.5 py-2 rounded-xl">احجز دورك 📅</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-3 pt-4 border-t border-slate-100">
+                            <div class="flex flex-wrap gap-2">
+                                <button @click="askAi('عاوز أقرب محطة غاز ومفيهاش زحمة')" class="text-xs bg-slate-100 hover:bg-brand-light text-slate-700 px-3 py-1.5 rounded-full">فين أقرب محطة غاز؟</button>
+                                <button @click="askAi('عاوز محطة شحن كهربائي سريعة')" class="text-xs bg-slate-100 hover:bg-brand-light text-slate-700 px-3 py-1.5 rounded-full">فين أقرب شاحن كهربائي؟</button>
+                                <button @click="askAi('إيه أقل محطة في وقت الانتظار؟')" class="text-xs bg-slate-100 hover:bg-brand-light text-slate-700 px-3 py-1.5 rounded-full">إيه أقل وقت انتظار؟</button>
+                            </div>
+                            <div class="flex gap-2">
+                                <input v-model="aiInput" @keyup.enter="askAi(aiInput)" type="text" placeholder="اكتب سؤالك هنا..." class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm outline-none" />
+                                <button @click="askAi(aiInput)" class="bg-brand hover:bg-brand-dark text-white font-bold px-5 rounded-xl">←</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Recommended Sidebar -->
+                    <div class="lg:col-span-4 space-y-4">
+                        <h3 class="font-extrabold text-base text-slate-900">محطات مقترحة لك</h3>
+                        <div v-for="st in stations.slice(0, 2)" :key="st.station_id" class="bg-white border-2 border-brand/30 rounded-2xl p-4 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <strong class="text-sm text-slate-900">@{{ st.name }}</strong>
+                                <span class="text-xs bg-brand-light text-brand font-bold px-2.5 py-0.5 rounded-full">@{{ st.distance_km ?? '0.5' }} كم</span>
+                            </div>
+                            <p class="text-xs text-slate-500">@{{ st.address }}</p>
+                            <button @click="openStationDetails(st.station_id)" class="w-full bg-brand-light text-brand font-bold text-xs py-2 rounded-xl">عرض التفاصيل ↗</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 6. FEEDBACK & REPORTS PAGE -->
+            <div v-if="customerPage === 'feedback'" class="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+                <div>
+                    <div class="text-xs text-brand font-bold mb-1">الرئيسية / التقييمات والبلاغات</div>
+                    <h1 class="text-3xl font-extrabold text-slate-900">رأيك يخلّي الطريق أفضل</h1>
+                    <p class="text-sm text-slate-500 mt-1">شارك تجربتك أو بلّغ عن مشكلة، وساعد غيرك يختار محطته بثقة.</p>
+                </div>
+
+                <!-- Station Selector -->
+                <div class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <h3 class="font-bold text-slate-900 text-sm">أي محطة حابب تشاركنا تجربتك عنها؟</h3>
+                        <p class="text-xs text-slate-500">التقييم والبلاغ أدناه مرتبطان بالمحطة المختارة في قاعدة البيانات.</p>
+                    </div>
+                    <select v-model="feedbackForm.station_id" class="bg-brand-light border border-brand/20 text-brand font-bold text-sm rounded-xl px-4 py-2.5 min-w-[260px]">
+                        <option v-for="st in stations" :key="st.station_id" :value="st.station_id">@{{ st.name }}</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Rating Form -->
+                    <div class="bg-white border border-slate-200 rounded-3xl p-6 space-y-4">
+                        <h2 class="font-extrabold text-lg text-slate-900">⭐ قيّم تجربتك</h2>
+                        <div class="bg-slate-50 rounded-2xl p-4 text-center space-y-2">
+                            <div class="text-xs text-slate-500">تقييمك للمحطة</div>
+                            <div class="flex justify-center gap-2 text-2xl">
+                                <button v-for="star in 5" :key="star" @click="feedbackForm.rating = star" :class="star <= feedbackForm.rating ? 'text-amber-400' : 'text-slate-300'">★</button>
+                            </div>
+                        </div>
+                        <textarea v-model="feedbackForm.rating_comment" rows="3" placeholder="اكتب تعليقك على الخدمة..." class="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3 text-sm outline-none"></textarea>
+                        <button @click="submitFeedback('Rating')" class="w-full bg-brand hover:bg-brand-dark text-white font-bold py-3 rounded-xl transition">
+                            ✓ إرسال التقييم
+                        </button>
+                    </div>
+
+                    <!-- Report Issue Form -->
+                    <div class="bg-white border border-slate-200 rounded-3xl p-6 space-y-4">
+                        <h2 class="font-extrabold text-lg text-slate-900">🚩 الإبلاغ عن مشكلة</h2>
+                        <div class="grid grid-cols-2 gap-2 text-xs">
+                            <button v-for="issue in issueTypes" :key="issue" @click="feedbackForm.issue_type = issue"
+                                :class="feedbackForm.issue_type === issue ? 'bg-brand-light border-brand text-brand font-bold' : 'bg-white border-slate-200 text-slate-700'"
+                                class="border rounded-xl p-2.5 text-right transition">
+                                @{{ feedbackForm.issue_type === issue ? '✓ ' : '○ ' }}@{{ issue }}
+                            </button>
+                        </div>
+                        <textarea v-model="feedbackForm.report_comment" rows="3" placeholder="اكتب وصف المشكلة بالتفصيل..." class="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3 text-sm outline-none"></textarea>
+                        <button @click="submitFeedback('Complaint')" class="w-full bg-brand hover:bg-brand-dark text-white font-bold py-3 rounded-xl transition">
+                            📨 إرسال البلاغ
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- ===================================================================== -->
+        <!-- ========================= ADMIN PORTAL VIEWS ======================== -->
+        <!-- ===================================================================== -->
+        <div v-if="portal === 'admin'" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Sidebar -->
+            <aside class="lg:col-span-3 bg-white border border-slate-200 rounded-3xl p-4 h-fit space-y-1.5">
+                <div class="px-3 py-2">
+                    <div class="font-extrabold text-brand text-base">بوابة الإدارة</div>
+                    <div class="text-xs text-slate-400">طاقة أذكى. إدارة أفضل.</div>
+                </div>
+                <button @click="adminPage = 'dashboard'" :class="adminPage === 'dashboard' ? 'bg-brand-light text-brand font-bold' : 'text-slate-600 hover:bg-slate-50'" class="w-full text-right px-4 py-3 rounded-xl text-sm flex items-center gap-2.5">📊 لوحة التحكم</button>
+                <button @click="adminPage = 'stations'; loadAdminData()" :class="adminPage === 'stations' ? 'bg-brand-light text-brand font-bold' : 'text-slate-600 hover:bg-slate-50'" class="w-full text-right px-4 py-3 rounded-xl text-sm flex items-center gap-2.5">📍 إدارة المحطات</button>
+                <button @click="adminPage = 'users'; loadAdminData()" :class="adminPage === 'users' ? 'bg-brand-light text-brand font-bold' : 'text-slate-600 hover:bg-slate-50'" class="w-full text-right px-4 py-3 rounded-xl text-sm flex items-center gap-2.5">👥 إدارة المستخدمين</button>
+                <button @click="adminPage = 'reports'; loadAdminData()" :class="adminPage === 'reports' ? 'bg-brand-light text-brand font-bold' : 'text-slate-600 hover:bg-slate-50'" class="w-full text-right px-4 py-3 rounded-xl text-sm flex items-center gap-2.5">🚩 إدارة البلاغات</button>
+                <button @click="adminPage = 'reservations'; loadAdminData()" :class="adminPage === 'reservations' ? 'bg-brand-light text-brand font-bold' : 'text-slate-600 hover:bg-slate-50'" class="w-full text-right px-4 py-3 rounded-xl text-sm flex items-center gap-2.5">📅 إدارة الحجوزات</button>
+            </aside>
+
+            <!-- Content -->
+            <main class="lg:col-span-9 space-y-6">
+                <!-- Admin Dashboard -->
+                <div v-if="adminPage === 'dashboard'" class="space-y-6">
+                    <div>
+                        <h1 class="text-3xl font-extrabold text-slate-900">لوحة التحكم</h1>
+                        <p class="text-sm text-slate-500">نظرة شاملة على أداء المنصة وبيانات PostgreSQL الحية.</p>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                        <div class="bg-white border border-slate-200 rounded-2xl p-5">
+                            <div class="text-xs text-slate-500">إجمالي المحطات الموثقة</div>
+                            <div class="text-3xl font-extrabold text-brand mt-2">@{{ analytics?.stations?.total_verified ?? 0 }}</div>
+                        </div>
+                        <div class="bg-white border border-slate-200 rounded-2xl p-5">
+                            <div class="text-xs text-slate-500">المستخدمون</div>
+                            <div class="text-3xl font-extrabold text-brand mt-2">@{{ adminUsers.length }}</div>
+                        </div>
+                        <div class="bg-white border border-slate-200 rounded-2xl p-5">
+                            <div class="text-xs text-slate-500">إجمالي الحجوزات</div>
+                            <div class="text-3xl font-extrabold text-brand mt-2">@{{ analytics?.demand_metrics?.total_bookings ?? 0 }}</div>
+                        </div>
+                        <div class="bg-white border border-slate-200 rounded-2xl p-5">
+                            <div class="text-xs text-slate-500">بانتظار المراجعة</div>
+                            <div class="text-3xl font-extrabold text-amber-600 mt-2">@{{ analytics?.stations?.pending_review ?? 0 }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Station Management -->
+                <div v-if="adminPage === 'stations'" class="space-y-4">
+                    <h1 class="text-2xl font-extrabold text-slate-900">إدارة المحطات</h1>
+                    <div class="bg-white border border-slate-200 rounded-3xl overflow-hidden">
+                        <table class="w-full text-right text-sm">
+                            <thead class="bg-slate-50 text-slate-500 text-xs">
+                                <tr>
+                                    <th class="p-4">اسم المحطة</th>
+                                    <th class="p-4">النوع</th>
+                                    <th class="p-4">الحالة</th>
+                                    <th class="p-4">الإجراء</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <tr v-for="st in adminStations" :key="st.station_id">
+                                    <td class="p-4 font-bold">@{{ st.name }}
+                                        <div class="text-xs text-slate-400 font-normal">@{{ st.address }}</div>
+                                    </td>
+                                    <td class="p-4">@{{ formatType(st.station_type) }}</td>
+                                    <td class="p-4">
+                                        <span :class="st.verification_status === 'Verified' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'" class="px-2.5 py-1 rounded-full text-xs font-bold">
+                                            @{{ st.verification_status }}
+                                        </span>
+                                    </td>
+                                    <td class="p-4 space-x-2 space-x-reverse">
+                                        <button v-if="st.verification_status !== 'Verified'" @click="verifyStationAdmin(st.station_id, 'Verified')" class="text-brand font-bold hover:underline text-xs">توثيق ✓</button>
+                                        <button v-if="st.verification_status === 'Verified'" @click="verifyStationAdmin(st.station_id, 'Inactive')" class="text-rose-600 font-bold hover:underline text-xs">إيقاف</button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- User Management -->
+                <div v-if="adminPage === 'users'" class="space-y-4">
+                    <h1 class="text-2xl font-extrabold text-slate-900">إدارة المستخدمين</h1>
+                    <div class="bg-white border border-slate-200 rounded-3xl overflow-hidden">
+                        <table class="w-full text-right text-sm">
+                            <thead class="bg-slate-50 text-slate-500 text-xs">
+                                <tr>
+                                    <th class="p-4">المستخدم</th>
+                                    <th class="p-4">الدور</th>
+                                    <th class="p-4">الحالة</th>
+                                    <th class="p-4">الإجراء</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <tr v-for="u in adminUsers" :key="u.user_id">
+                                    <td class="p-4 font-bold">@{{ u.full_name }}
+                                        <div class="text-xs text-slate-400 font-normal">@{{ u.email }}</div>
+                                    </td>
+                                    <td class="p-4">@{{ u.role }}</td>
+                                    <td class="p-4">
+                                        <span :class="u.account_status === 'Active' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'" class="px-2.5 py-1 rounded-full text-xs font-bold">
+                                            @{{ u.account_status }}
+                                        </span>
+                                    </td>
+                                    <td class="p-4">
+                                        <button @click="toggleUserStatus(u)" class="text-brand font-bold hover:underline text-xs">
+                                            @{{ u.account_status === 'Active' ? 'إيقاف الحساب' : 'تفعيل الحساب' }}
+                                        </button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Reports Management -->
+                <div v-if="adminPage === 'reports'" class="space-y-4">
+                    <h1 class="text-2xl font-extrabold text-slate-900">إدارة البلاغات والتقييمات</h1>
+                    <div class="bg-white border border-slate-200 rounded-3xl overflow-hidden">
+                        <table class="w-full text-right text-sm">
+                            <thead class="bg-slate-50 text-slate-500 text-xs">
+                                <tr>
+                                    <th class="p-4">المحطة / السائق</th>
+                                    <th class="p-4">التفاصيل</th>
+                                    <th class="p-4">الحالة</th>
+                                    <th class="p-4">الإجراء</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <tr v-for="fb in adminFeedbacks" :key="fb.feedback_id">
+                                    <td class="p-4 font-bold">@{{ fb.station?.name }}
+                                        <div class="text-xs text-slate-400 font-normal">@{{ fb.user?.full_name }}</div>
+                                    </td>
+                                    <td class="p-4">@{{ fb.comment_text }}</td>
+                                    <td class="p-4"><span class="bg-brand-light text-brand px-2.5 py-1 rounded-full text-xs font-bold">@{{ fb.ticket_status }}</span></td>
+                                    <td class="p-4">
+                                        <button v-if="fb.ticket_status !== 'Resolved'" @click="resolveFeedback(fb.feedback_id)" class="text-brand font-bold hover:underline text-xs">رد وإغلاق ✓</button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Reservations Management -->
+                <div v-if="adminPage === 'reservations'" class="space-y-4">
+                    <h1 class="text-2xl font-extrabold text-slate-900">إدارة الحجوزات</h1>
+                    <div class="bg-white border border-slate-200 rounded-3xl overflow-hidden">
+                        <table class="w-full text-right text-sm">
+                            <thead class="bg-slate-50 text-slate-500 text-xs">
+                                <tr>
+                                    <th class="p-4">المستخدم</th>
+                                    <th class="p-4">المحطة</th>
+                                    <th class="p-4">كود الدور</th>
+                                    <th class="p-4">الحالة</th>
+                                    <th class="p-4">الإجراء</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <tr v-for="bk in adminBookings" :key="bk.booking_id">
+                                    <td class="p-4 font-bold">@{{ bk.user?.full_name }}</td>
+                                    <td class="p-4">@{{ bk.station?.name }}</td>
+                                    <td class="p-4 font-mono font-bold text-brand" dir="ltr">@{{ bk.token_code }}</td>
+                                    <td class="p-4"><span class="bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full text-xs font-bold">@{{ bk.status }}</span></td>
+                                    <td class="p-4 space-x-2 space-x-reverse">
+                                        <button v-if="bk.status === 'Confirmed'" @click="updateBookingAdmin(bk.booking_id, 'Checked_In')" class="text-brand font-bold hover:underline text-xs">دخول (Check-In)</button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </main>
+        </div>
+
+        <!-- ===================================================================== -->
+        <!-- ======================= INVESTOR PORTAL VIEWS ======================= -->
+        <!-- ===================================================================== -->
+        <div v-if="portal === 'investor'" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <aside class="lg:col-span-3 bg-white border border-slate-200 rounded-3xl p-4 h-fit space-y-1.5">
+                <div class="px-3 py-2">
+                    <div class="font-extrabold text-brand text-base">بوابة المستثمر</div>
+                    <div class="text-xs text-slate-400">طاقة أذكى. إدارة أفضل.</div>
+                </div>
+                <button @click="investorPage = 'dashboard'" :class="investorPage === 'dashboard' ? 'bg-brand-light text-brand font-bold' : 'text-slate-600 hover:bg-slate-50'" class="w-full text-right px-4 py-3 rounded-xl text-sm">📊 لوحة المستثمر</button>
+                <button @click="investorPage = 'opportunities'" :class="investorPage === 'opportunities' ? 'bg-brand-light text-brand font-bold' : 'text-slate-600 hover:bg-slate-50'" class="w-full text-right px-4 py-3 rounded-xl text-sm">🗺️ الفرص الاستثمارية (GIS)</button>
+                <button @click="investorPage = 'investments'" :class="investorPage === 'investments' ? 'bg-brand-light text-brand font-bold' : 'text-slate-600 hover:bg-slate-50'" class="w-full text-right px-4 py-3 rounded-xl text-sm">💼 استثماراتي</button>
+                <button @click="investorPage = 'reports'" :class="investorPage === 'reports' ? 'bg-brand-light text-brand font-bold' : 'text-slate-600 hover:bg-slate-50'" class="w-full text-right px-4 py-3 rounded-xl text-sm">📄 التقارير المالية</button>
+            </aside>
+
+            <main class="lg:col-span-9 space-y-6">
+                <!-- Investor Dashboard & Opportunities (Live from PostGIS gis_candidate_sites) -->
+                <div class="space-y-4">
+                    <h1 class="text-3xl font-extrabold text-slate-900">
+                        @{{ investorPage === 'opportunities' ? 'الفرص الاستثمارية (تحليل PostGIS & AHP)' : 'لوحة المستثمر' }}
+                    </h1>
+                    <p class="text-sm text-slate-500">المواقع المرشحة المستخرجة مباشرة من جدول <code class="text-brand font-mono">gis_candidate_sites</code>.</p>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                        <div class="bg-white border border-slate-200 rounded-2xl p-5">
+                            <div class="text-xs text-slate-500">فرص GIS متاحة</div>
+                            <div class="text-3xl font-extrabold text-brand mt-2">@{{ gisSites.length }}</div>
+                        </div>
+                        <div class="bg-white border border-slate-200 rounded-2xl p-5">
+                            <div class="text-xs text-slate-500">متوسط معامل AHP</div>
+                            <div class="text-3xl font-extrabold text-brand mt-2">@{{ analytics?.gis_opportunities?.avg_ahp_score ?? '0.87' }}</div>
+                        </div>
+                        <div class="bg-white border border-slate-200 rounded-2xl p-5">
+                            <div class="text-xs text-slate-500">متوسط الإشعاع الشمسي</div>
+                            <div class="text-3xl font-extrabold text-brand mt-2">@{{ analytics?.gis_opportunities?.avg_solar_irradiance ?? '5.8' }}</div>
+                        </div>
+                        <div class="bg-white border border-slate-200 rounded-2xl p-5">
+                            <div class="text-xs text-slate-500">مواقع غير مستغلة</div>
+                            <div class="text-3xl font-extrabold text-brand mt-2">@{{ analytics?.gis_opportunities?.unoccupied_sites ?? 0 }}</div>
+                        </div>
+                    </div>
+
+                    <!-- GIS Sites Cards -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
+                        <div v-for="site in gisSites" :key="site.site_id" class="bg-white border border-slate-200 rounded-3xl p-6 space-y-4 shadow-sm">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1 rounded-full">فرصة استثمارية • ترتيب #@{{ site.coverage_gap_rank || 1 }}</span>
+                                <span class="text-xs font-bold text-brand">AHP: @{{ site.ahp_suitability_score }}</span>
+                            </div>
+                            <div>
+                                <h3 class="text-lg font-extrabold text-slate-900">@{{ site.site_name }}</h3>
+                                <p class="text-xs text-slate-500">@{{ site.study_area }} • إحداثيات: @{{ Number(site.latitude).toFixed(4) }}, @{{ Number(site.longitude).toFixed(4) }}</p>
+                            </div>
+                            <div class="bg-brand-light rounded-2xl p-3 flex justify-between text-xs">
+                                <span>الإشعاع الشمسي: <strong>@{{ site.solar_irradiance }} kWh/m²</strong></span>
+                                <span>تاريخ التحليل: <strong>@{{ site.analysis_date }}</strong></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+
+        <!-- ==================== FOOTER (EXACT FIGMA STYLE) ==================== -->
+        <footer class="bg-[#094D2B] text-white mt-16">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 py-10 flex flex-col md:flex-row items-center justify-between gap-6">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-xl">📍</div>
+                    <div>
+                        <div class="font-extrabold text-lg">Smart Station</div>
+                        <div class="text-xs text-emerald-200">طريقك لطاقة أذكى</div>
+                    </div>
+                </div>
+                <div class="flex gap-6 text-sm text-emerald-100">
+                    <button @click="goCustomerPage('stations')" class="hover:text-white">استكشف المحطات</button>
+                    <button @click="goCustomerPage('ai')" class="hover:text-white">المساعد الذكي</button>
+                    <button @click="goCustomerPage('feedback')" class="hover:text-white">التقييمات والبلاغات</button>
+                </div>
+                <div class="text-xs text-emerald-200 text-left">
+                    مشروع تخرج • نحو تنقّل أكثر استدامة في مصر
+                </div>
+            </div>
+        </footer>
+
+        <!-- ==================== FLOATING TEST ROLE SWITCHER ==================== -->
+        <div class="fixed bottom-4 left-4 z-40 bg-slate-900/95 text-white p-2.5 rounded-2xl shadow-2xl border border-slate-700 flex flex-wrap items-center gap-1.5 text-xs">
+            <span class="px-2 text-slate-400 font-bold">🧪 وضع الاختبار (@{{ currentUser?.role || 'Guest' }}):</span>
+            <button @click="quickLogin('driver@smartstation.eg', 'customer')" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold">سائق (Driver)</button>
+            <button @click="quickLogin('admin@smartstation.eg', 'admin')" class="px-2.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 font-bold">بوابة الإدارة (Admin)</button>
+            <button @click="quickLogin('investor@smartstation.eg', 'investor')" class="px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 font-bold">بوابة المستثمر (Investor)</button>
+        </div>
+
+    </div>
+
+    <script>
+        const {
+            createApp
+        } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    portal: 'customer',
+                    customerPage: 'home',
+                    adminPage: 'dashboard',
+                    investorPage: 'opportunities',
+                    token: localStorage.getItem('ss_token') || '',
+                    currentUser: JSON.parse(localStorage.getItem('ss_user') || 'null'),
+                    userLat: 30.5850,
+                    userLng: 31.5050,
+                    stations: [],
+                    selectedStation: null,
+                    bookingStation: null,
+                    confirmedBooking: null,
+                    gisSites: [],
+                    analytics: null,
+                    adminStations: [],
+                    adminUsers: [],
+                    adminFeedbacks: [],
+                    adminBookings: [],
+                    filters: {
+                        type: '',
+                        radius: 50,
+                        search: ''
+                    },
+                    bookingForm: {
+                        station_id: '',
+                        name: 'إبراهيم عبد الوهاب',
+                        phone: '01000000003',
+                        plate: 'س ب ج 1234',
+                        booking_mode: 'queue_token'
+                    },
+                    feedbackForm: {
+                        station_id: '',
+                        rating: 5,
+                        rating_comment: '',
+                        issue_type: 'ازدحام شديد',
+                        report_comment: ''
+                    },
+                    issueTypes: ['المحطة مغلقة', 'ازدحام شديد', 'عطل في الخدمة', 'مشكلة في شحن السيارة', 'معلومات غير صحيحة', 'مشكلة أخرى'],
+                    aiInput: '',
+                    aiMessages: [{
+                        from: 'ai',
+                        text: 'أهلاً بيك في مساعد سمارت ستيشن! اسألني عن أقرب محطة غاز أو شحن كهربائي أو أقل وقت انتظار.'
+                    }],
+                    toast: {
+                        show: false,
+                        message: '',
+                        type: 'success'
+                    },
+                    maps: {}
+                };
+            },
+            mounted() {
+                this.loadStations().then(() => {
+                    if (this.stations.length) {
+                        this.selectedStation = this.stations[0];
+                        this.bookingStation = this.stations[0];
+                        this.bookingForm.station_id = this.stations[0].station_id;
+                        this.feedbackForm.station_id = this.stations[0].station_id;
+                    }
+                    this.renderMap('homeMap');
+                });
+            },
+            methods: {
+                notify(message, type = 'success') {
+                    this.toast = {
+                        show: true,
+                        message,
+                        type
+                    };
+                    setTimeout(() => {
+                        this.toast.show = false;
+                    }, 3500);
+                },
+                async api(url, options = {}) {
+                    const headers = {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                        ...(this.token ? {
+                            'Authorization': `Bearer ${this.token}`
+                        } : {})
+                    };
+                    const res = await fetch(`/api/v1${url}`, {
+                        ...options,
+                        headers
+                    });
+                    const json = await res.json();
+                    if (!res.ok) {
+                        this.notify(json.message || 'حدث خطأ في الطلب', 'error');
+                        throw new Error(json.message);
+                    }
+                    return json;
+                },
+                async quickLogin(email, targetPortal) {
+                    const res = await this.api('/auth/login', {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            email,
+                            password: 'password123'
+                        })
+                    });
+                    this.token = res.data.token;
+                    this.currentUser = res.data.user;
+                    localStorage.setItem('ss_token', this.token);
+                    localStorage.setItem('ss_user', JSON.stringify(this.currentUser));
+                    this.notify(`تم تسجيل الدخول كـ ${this.currentUser.full_name}`);
+                    this.switchPortal(targetPortal);
+                },
+                async switchPortal(target) {
+                    this.portal = target;
+                    if (target === 'admin') {
+                        await this.loadAdminData();
+                    } else if (target === 'investor') {
+                        await this.loadInvestorData();
+                    } else {
+                        this.$nextTick(() => this.renderMap(this.customerPage === 'home' ? 'homeMap' : 'fullMap'));
+                    }
+                },
+                goCustomerPage(page) {
+                    this.customerPage = page;
+                    if (page === 'home') this.$nextTick(() => this.renderMap('homeMap'));
+                    if (page === 'map' || page === 'stations') this.$nextTick(() => this.renderMap('fullMap'));
+                },
+                async loadStations() {
+                    const params = new URLSearchParams({
+                        lat: this.userLat,
+                        lng: this.userLng,
+                        radius: this.filters.radius
+                    });
+                    if (this.filters.type) params.append('type', this.filters.type);
+                    if (this.filters.search) params.append('search', this.filters.search);
+
+                    const res = await this.api(`/stations?${params.toString()}`);
+                    this.stations = res.data;
+                    if (this.customerPage === 'home') this.$nextTick(() => this.renderMap('homeMap'));
+                    if (this.customerPage === 'map' || this.customerPage === 'stations') this.$nextTick(() => this.renderMap('fullMap'));
+                },
+                renderMap(containerId) {
+                    const el = document.getElementById(containerId);
+                    if (!el) return;
+                    if (this.maps[containerId]) {
+                        this.maps[containerId].remove();
+                    }
+                    const map = L.map(containerId).setView([this.userLat, this.userLng], 13);
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        attribution: '&copy; OpenStreetMap contributors'
+                    }).addTo(map);
+
+                    L.marker([this.userLat, this.userLng]).addTo(map).bindPopup('📍 موقعك الحالي (الزقازيق)');
+
+                    this.stations.forEach(st => {
+                        if (st.latitude && st.longitude) {
+                            const color = st.station_type === 'EV' ? '#2563EB' : (st.station_type === 'Hybrid' ? '#D97706' : '#0E663A');
+                            L.circleMarker([st.latitude, st.longitude], {
+                                radius: 10,
+                                fillColor: color,
+                                color: '#fff',
+                                weight: 2,
+                                fillOpacity: 0.95
+                            }).addTo(map).bindPopup(`<b>${st.name}</b><br>${this.formatType(st.station_type)} • انتظار: ${st.latest_queue_status?.estimated_wait_mins ?? 0} دقائق`);
+                        }
+                    });
+
+                    map.on('click', (e) => {
+                        this.userLat = Number(e.latlng.lat.toFixed(5));
+                        this.userLng = Number(e.latlng.lng.toFixed(5));
+                        this.loadStations();
+                    });
+
+                    this.maps[containerId] = map;
+                },
+                async openStationDetails(stationId) {
+                    const res = await this.api(`/stations/${stationId}`);
+                    this.selectedStation = res.data;
+                    this.customerPage = 'details';
+                },
+                openReservation(st) {
+                    this.bookingStation = st || this.stations[0];
+                    this.bookingForm.station_id = this.bookingStation?.station_id || '';
+                    this.confirmedBooking = null;
+                    this.customerPage = 'reservation';
+                },
+                async submitBooking() {
+                    if (!this.token) {
+                        await this.quickLogin('driver@smartstation.eg', 'customer');
+                        this.customerPage = 'reservation';
+                    }
+                    const res = await this.api('/bookings', {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            station_id: this.bookingForm.station_id,
+                            booking_mode: this.bookingForm.booking_mode
+                        })
+                    });
+                    this.confirmedBooking = res.data;
+                    this.notify('تم إصدار تذكرة الحجز وحفظها في الداتابيز!');
+                },
+                async submitFeedback(category) {
+                    if (!this.token) {
+                        await this.quickLogin('driver@smartstation.eg', 'customer');
+                        this.customerPage = 'feedback';
+                    }
+                    const comment = category === 'Rating' ?
+                        this.feedbackForm.rating_comment || 'تجربة ممتازة وخدمة سريعة' :
+                        `[${this.feedbackForm.issue_type}] ${this.feedbackForm.report_comment}`;
+
+                    await this.api('/feedbacks', {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            station_id: this.feedbackForm.station_id,
+                            category,
+                            rating: category === 'Rating' ? this.feedbackForm.rating : null,
+                            comment_text: comment
+                        })
+                    });
+                    this.notify(category === 'Rating' ? 'تم إرسال تقييمك بنجاح!' : 'تم تسجيل البلاغ وإرساله للإدارة!');
+                },
+                askAi(question) {
+                    if (!question.trim()) return;
+                    this.aiMessages.push({
+                        from: 'user',
+                        text: question
+                    });
+                    this.aiInput = '';
+
+                    let filtered = [...this.stations];
+                    if (question.includes('غاز')) filtered = filtered.filter(s => s.station_type !== 'EV');
+                    if (question.includes('كهرب')) filtered = filtered.filter(s => s.station_type !== 'CNG');
+
+                    filtered.sort((a, b) => (a.latest_queue_status?.estimated_wait_mins ?? 0) - (b.latest_queue_status?.estimated_wait_mins ?? 0));
+                    const best = filtered[0] || this.stations[0];
+
+                    if (best) {
+                        this.aiMessages.push({
+                            from: 'ai',
+                            text: `لقيت لك أنسب محطة: "${best.name}" على بُعد ${best.distance_km ?? '0.5'} كم، ووقت الانتظار المتوقع فيها ${best.latest_queue_status?.estimated_wait_mins ?? 0} دقائق فقط.`,
+                            station: best
+                        });
+                    }
+                },
+                async loadAdminData() {
+                    if (!this.token || this.currentUser?.role !== 'System_Admin') {
+                        await this.quickLogin('admin@smartstation.eg', 'admin');
+                        return;
+                    }
+                    const [an, st, us, fb, bk] = await Promise.all([
+                        this.api('/analytics/summary'),
+                        this.api('/admin/stations'),
+                        this.api('/admin/users'),
+                        this.api('/operator/feedbacks'),
+                        this.api('/admin/bookings')
+                    ]);
+                    this.analytics = an.data;
+                    this.adminStations = st.data;
+                    this.adminUsers = us.data;
+                    this.adminFeedbacks = fb.data;
+                    this.adminBookings = bk.data;
+                },
+                async verifyStationAdmin(stationId, status) {
+                    await this.api(`/admin/stations/${stationId}/verify`, {
+                        method: 'PATCH',
+                        body: JSON.stringify({
+                            verification_status: status
+                        })
+                    });
+                    this.notify('تم تحديث حالة المحطة بنجاح');
+                    this.loadAdminData();
+                    this.loadStations();
+                },
+                async toggleUserStatus(user) {
+                    const next = user.account_status === 'Active' ? 'Suspended' : 'Active';
+                    await this.api(`/admin/users/${user.user_id}/status`, {
+                        method: 'PATCH',
+                        body: JSON.stringify({
+                            account_status: next
+                        })
+                    });
+                    this.notify('تم تحديث حالة المستخدم');
+                    this.loadAdminData();
+                },
+                async resolveFeedback(feedbackId) {
+                    await this.api(`/feedbacks/${feedbackId}/respond`, {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            response_text: 'تمت مراجعة البلاغ وحل المشكلة من قبل الإدارة.',
+                            ticket_status: 'Resolved'
+                        })
+                    });
+                    this.notify('تم الرد على البلاغ وإغلاقه');
+                    this.loadAdminData();
+                },
+                async updateBookingAdmin(bookingId, status) {
+                    await this.api(`/bookings/${bookingId}/status`, {
+                        method: 'PATCH',
+                        body: JSON.stringify({
+                            status
+                        })
+                    });
+                    this.notify('تم تسجيل دخول السيارة (Check-In)');
+                    this.loadAdminData();
+                },
+                async loadInvestorData() {
+                    if (!this.token || !['Investor', 'System_Admin'].includes(this.currentUser?.role)) {
+                        await this.quickLogin('investor@smartstation.eg', 'investor');
+                        return;
+                    }
+                    const [an, sites] = await Promise.all([
+                        this.api('/analytics/summary'),
+                        this.api('/gis-sites')
+                    ]);
+                    this.analytics = an.data;
+                    this.gisSites = sites.data;
+                },
+                formatType(t) {
+                    return t === 'EV' ? 'شحن كهربائي' : (t === 'CNG' ? 'غاز طبيعي' : 'محطة هجينة');
+                },
+                crowdBadge(cat) {
+                    if (cat === 'Crowded') return {
+                        label: 'ازدحام مرتفع',
+                        cls: 'bg-rose-100 text-rose-700'
+                    };
+                    if (cat === 'Medium') return {
+                        label: 'ازدحام متوسط',
+                        cls: 'bg-amber-100 text-amber-700'
+                    };
+                    return {
+                        label: 'ازدحام منخفض',
+                        cls: 'bg-emerald-100 text-emerald-700'
+                    };
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+
+</html>

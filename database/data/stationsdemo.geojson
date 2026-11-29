@@ -1,0 +1,17 @@
+{
+"type": "FeatureCollection",
+"name": "stationsdemo",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
+"features": [
+{"type":"Feature","properties":{"fid":1,"name":"Gastec - El-Sadat","station_type":"CNG","address":"El-Sadat St, Zagazig"},"geometry":{"type":"Point","coordinates":[31.514951378975908,30.588429912375542]}},
+{"type":"Feature","properties":{"fid":2,"name":"Cargas - Al Toukhi St","station_type":"CNG","address":"Al Toukhi St, First Zagazig, Zagazig"},"geometry":{"type":"Point","coordinates":[31.50203796326462,30.584381009001948]}},
+{"type":"Feature","properties":{"fid":3,"name":"Cargas - Belbeis Rd","station_type":"CNG","address":"Belbeis - Zagazig Rd, Al-Nezam, Zagazig"},"geometry":{"type":"Point","coordinates":[31.510735798929062,30.569419429338119]}},
+{"type":"Feature","properties":{"fid":4,"name":"El-Zeraa CNG Station","station_type":"CNG","address":"El-Zeraa, Harayah El-Gadid Rd, Zagazig"},"geometry":{"type":"Point","coordinates":[31.522572651699839,30.586942246000067]}},
+{"type":"Feature","properties":{"fid":5,"name":"TotalEnergies - Zagazig City","station_type":"CNG","address":"Abd El-Aziz Ali St, El-Lewaa, Zagazig"},"geometry":{"type":"Point","coordinates":[31.497603584885216,30.595175169585875]}},
+{"type":"Feature","properties":{"fid":6,"name":"TotalEnergies - El-Ahrar Rd","station_type":"CNG","address":"El-Ahrar Rd, Sherweidah, Zagazig"},"geometry":{"type":"Point","coordinates":[31.483150678992711,30.575629979928305]}},
+{"type":"Feature","properties":{"fid":7,"name":"Cargas - Al-Aslougi","station_type":"CNG","address":"Belbeis - Zagazig Rd, Al-Aslougi, Zagazig"},"geometry":{"type":"Point","coordinates":[31.518384401280482,30.558278713724064]}},
+{"type":"Feature","properties":{"fid":8,"name":"Mansoura Rd EV Supercharger","station_type":"EV","address":"Zagazig - Mansoura Rd, Northern Entrance"},"geometry":{"type":"Point","coordinates":[31.504326514992563,30.610616793173552]}},
+{"type":"Feature","properties":{"fid":9,"name":"Benha Rd Fast EV Station","station_type":"EV","address":"Zagazig - Benha Rd, Western Entrance"},"geometry":{"type":"Point","coordinates":[31.46112041513345,30.567264904895755]}},
+{"type":"Feature","properties":{"fid":10,"name":"TotalEnergies - Abu Hammad Rd","station_type":"Hybrid","address":"Zagazig - Abu Hammad Rd, Eastern Entrance"},"geometry":{"type":"Point","coordinates":[31.548375991578801,30.576022597253107]}}
+]
+}
