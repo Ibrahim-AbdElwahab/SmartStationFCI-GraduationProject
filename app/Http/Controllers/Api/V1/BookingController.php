@@ -9,6 +9,8 @@ use App\Models\Station;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class BookingController extends Controller
@@ -96,6 +98,9 @@ class BookingController extends Controller
             'status'        => 'Confirmed',
         ]);
 
+        // زيادة وقت الانتظار المتوقع في الطابور تلقائياً عند إصدار حجز جديد
+        $this->adjustStationQueue((string) $station->station_id, 4);
+
         return response()->json([
             'success' => true,
             'message' => 'Booking token issued successfully.',
@@ -141,6 +146,9 @@ class BookingController extends Controller
         }
 
         $booking->update(['status' => 'Cancelled']);
+
+        // تقليل وقت الانتظار تلقائياً عند إلغاء السائق للحجز
+        $this->adjustStationQueue((string) $booking->station_id, -4);
 
         return response()->json([
             'success' => true,
@@ -195,7 +203,13 @@ class BookingController extends Controller
             'status' => ['required', 'in:Checked_In,No_Show,Expired,Cancelled'],
         ]);
 
+        $wasActive = in_array($booking->status, ['Pending', 'Confirmed'], true);
         $booking->update(['status' => $validated['status']]);
+
+        // تقليل وقت الانتظار تلقائياً عند دخول السيارة أو انتهاء/إلغاء الحجز
+        if ($wasActive) {
+            $this->adjustStationQueue((string) $booking->station_id, -4);
+        }
 
         return response()->json([
             'success' => true,
@@ -203,6 +217,7 @@ class BookingController extends Controller
             'data'    => $booking,
         ]);
     }
+
     /**
      * Admin: List all bookings across all stations
      */
@@ -217,5 +232,54 @@ class BookingController extends Controller
             'message' => 'All bookings retrieved.',
             'data'    => $bookings,
         ]);
+    }
+
+    /**
+     * تحديث حالة الطابور ووقت الانتظار المتوقع للمحطة في PostgreSQL
+     */
+    private function adjustStationQueue(string $stationId, int $deltaMins): void
+    {
+        $columns = Schema::getColumns('queue_statuses');
+        $columnNames = array_column($columns, 'name');
+        $orderCol = in_array('created_at', $columnNames, true)
+            ? 'created_at'
+            : (in_array('recorded_at', $columnNames, true) ? 'recorded_at' : $columnNames[0]);
+
+        $latest = DB::table('queue_statuses')
+            ->where('station_id', $stationId)
+            ->orderByDesc($orderCol)
+            ->first();
+
+        $currentWait = $latest ? (int) $latest->estimated_wait_mins : 0;
+        $newWait = max(0, $currentWait + $deltaMins);
+        $category = $newWait <= 7 ? 'Low' : ($newWait <= 15 ? 'Medium' : 'Crowded');
+
+        $row = [
+            'station_id'          => $stationId,
+            'queue_category'      => $category,
+            'estimated_wait_mins' => $newWait,
+        ];
+
+        // تعبئة المفتاح الأساسي UUID تلقائياً إذا كان الجدول يستخدم UUID بدون Default
+        foreach ($columns as $col) {
+            if ($col['type_name'] === 'uuid' && $col['name'] !== 'station_id' && !$col['nullable'] && empty($col['default'])) {
+                $row[$col['name']] = (string) Str::uuid();
+            }
+        }
+
+        if (in_array('vehicles_count', $columnNames, true)) {
+            $row['vehicles_count'] = max(0, (int) round($newWait / 3));
+        }
+        if (in_array('recorded_at', $columnNames, true)) {
+            $row['recorded_at'] = now();
+        }
+        if (in_array('created_at', $columnNames, true)) {
+            $row['created_at'] = now();
+        }
+        if (in_array('updated_at', $columnNames, true)) {
+            $row['updated_at'] = now();
+        }
+
+        DB::table('queue_statuses')->insert($row);
     }
 }

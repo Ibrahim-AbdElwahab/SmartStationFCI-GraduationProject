@@ -809,19 +809,20 @@
                     <div class="font-extrabold text-brand text-base">بوابة المستثمر</div>
                     <div class="text-xs text-slate-400">طاقة أذكى. إدارة أفضل.</div>
                 </div>
-                <button @click="investorPage = 'dashboard'" :class="investorPage === 'dashboard' ? 'bg-brand-light text-brand font-bold' : 'text-slate-600 hover:bg-slate-50'" class="w-full text-right px-4 py-3 rounded-xl text-sm">📊 لوحة المستثمر</button>
-                <button @click="investorPage = 'opportunities'" :class="investorPage === 'opportunities' ? 'bg-brand-light text-brand font-bold' : 'text-slate-600 hover:bg-slate-50'" class="w-full text-right px-4 py-3 rounded-xl text-sm">🗺️ الفرص الاستثمارية (GIS)</button>
-                <button @click="investorPage = 'investments'" :class="investorPage === 'investments' ? 'bg-brand-light text-brand font-bold' : 'text-slate-600 hover:bg-slate-50'" class="w-full text-right px-4 py-3 rounded-xl text-sm">💼 استثماراتي</button>
-                <button @click="investorPage = 'reports'" :class="investorPage === 'reports' ? 'bg-brand-light text-brand font-bold' : 'text-slate-600 hover:bg-slate-50'" class="w-full text-right px-4 py-3 rounded-xl text-sm">📄 التقارير المالية</button>
+                <button @click="setInvestorPage('dashboard')" :class="investorPage === 'dashboard' ? 'bg-brand-light text-brand font-bold' : 'text-slate-600 hover:bg-slate-50'" class="w-full text-right px-4 py-3 rounded-xl text-sm">📊 لوحة المستثمر</button>
+                <button @click="setInvestorPage('opportunities')" :class="investorPage === 'opportunities' ? 'bg-brand-light text-brand font-bold' : 'text-slate-600 hover:bg-slate-50'" class="w-full text-right px-4 py-3 rounded-xl text-sm">🗺️ الفرص الاستثمارية (GIS)</button>
+                <button @click="setInvestorPage('investments')" :class="investorPage === 'investments' ? 'bg-brand-light text-brand font-bold' : 'text-slate-600 hover:bg-slate-50'" class="w-full text-right px-4 py-3 rounded-xl text-sm">💼 استثماراتي (@{{ savedInvestments.length }})</button>
+                <button @click="setInvestorPage('reports')" :class="investorPage === 'reports' ? 'bg-brand-light text-brand font-bold' : 'text-slate-600 hover:bg-slate-50'" class="w-full text-right px-4 py-3 rounded-xl text-sm">📄 التقارير المالية</button>
             </aside>
 
             <main class="lg:col-span-9 space-y-6">
-                <!-- Investor Dashboard & Opportunities (Live from PostGIS gis_candidate_sites) -->
-                <div class="space-y-4">
-                    <h1 class="text-3xl font-extrabold text-slate-900">
-                        @{{ investorPage === 'opportunities' ? 'الفرص الاستثمارية (تحليل PostGIS & AHP)' : 'لوحة المستثمر' }}
-                    </h1>
-                    <p class="text-sm text-slate-500">المواقع المرشحة المستخرجة مباشرة من جدول <code class="text-brand font-mono">gis_candidate_sites</code>.</p>
+
+                <!-- ==================== 1. تبويب لوحة المستثمر ==================== -->
+                <div v-if="investorPage === 'dashboard'" class="space-y-6">
+                    <div>
+                        <h1 class="text-3xl font-extrabold text-slate-900">لوحة المستثمر</h1>
+                        <p class="text-sm text-slate-500 mt-1">نظرة عامة على المواقع المرشحة في الزقازيق ومقارنتها بالمحطات العاملة حالياً.</p>
+                    </div>
 
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
                         <div class="bg-white border border-slate-200 rounded-2xl p-5">
@@ -830,36 +831,203 @@
                         </div>
                         <div class="bg-white border border-slate-200 rounded-2xl p-5">
                             <div class="text-xs text-slate-500">متوسط معامل AHP</div>
-                            <div class="text-3xl font-extrabold text-brand mt-2">@{{ analytics?.gis_opportunities?.avg_ahp_score ?? '0.87' }}</div>
+                            <div class="text-3xl font-extrabold text-brand mt-2">@{{ investorStats.avgAhp }}</div>
                         </div>
                         <div class="bg-white border border-slate-200 rounded-2xl p-5">
                             <div class="text-xs text-slate-500">متوسط الإشعاع الشمسي</div>
-                            <div class="text-3xl font-extrabold text-brand mt-2">@{{ analytics?.gis_opportunities?.avg_solar_irradiance ?? '5.8' }}</div>
+                            <div class="text-3xl font-extrabold text-brand mt-2">@{{ investorStats.avgSolar }}</div>
                         </div>
                         <div class="bg-white border border-slate-200 rounded-2xl p-5">
-                            <div class="text-xs text-slate-500">مواقع غير مستغلة</div>
-                            <div class="text-3xl font-extrabold text-brand mt-2">@{{ analytics?.gis_opportunities?.unoccupied_sites ?? 0 }}</div>
+                            <div class="text-xs text-slate-500">محطات عاملة بالزقازيق</div>
+                            <div class="text-3xl font-extrabold text-blue-600 mt-2">@{{ stations.length }}</div>
                         </div>
                     </div>
 
-                    <!-- GIS Sites Cards -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
-                        <div v-for="site in gisSites" :key="site.site_id" class="bg-white border border-slate-200 rounded-3xl p-6 space-y-4 shadow-sm">
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1 rounded-full">فرصة استثمارية • ترتيب #@{{ site.coverage_gap_rank || 1 }}</span>
-                                <span class="text-xs font-bold text-brand">AHP: @{{ site.ahp_suitability_score }}</span>
-                            </div>
-                            <div>
-                                <h3 class="text-lg font-extrabold text-slate-900">@{{ site.site_name }}</h3>
-                                <p class="text-xs text-slate-500">@{{ site.study_area }} • إحداثيات: @{{ Number(site.latitude).toFixed(4) }}, @{{ Number(site.longitude).toFixed(4) }}</p>
-                            </div>
-                            <div class="bg-brand-light rounded-2xl p-3 flex justify-between text-xs">
-                                <span>الإشعاع الشمسي: <strong>@{{ site.solar_irradiance }} kWh/m²</strong></span>
-                                <span>تاريخ التحليل: <strong>@{{ site.analysis_date }}</strong></span>
+                    <!-- أعلى 3 فرص استثمارية -->
+                    <div class="bg-white border border-slate-200 rounded-3xl p-6 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h2 class="text-lg font-extrabold text-slate-900">🏆 أعلى 3 مواقع مرشحة حسب تقييم AHP</h2>
+                            <button @click="setInvestorPage('opportunities')" class="text-xs font-bold text-brand hover:underline">عرض الكل على الخريطة ←</button>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div v-for="site in gisSites.slice(0, 3)" :key="site.site_id" class="border border-slate-200 rounded-2xl p-4 space-y-2 hover:border-brand transition">
+                                <div class="flex items-center justify-between text-xs">
+                                    <span class="font-bold text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-full">ترتيب #@{{ site.coverage_gap_rank }}</span>
+                                    <span class="font-bold text-brand">AHP: @{{ site.ahp_suitability_score }}</span>
+                                </div>
+                                <div class="font-extrabold text-slate-900 text-sm">@{{ site.site_name }}</div>
+                                <div class="text-xs text-slate-500">النوع المقترح: <strong>@{{ formatType(site.station_type) }}</strong></div>
+                                <div class="text-xs text-amber-700 bg-amber-50 rounded-xl p-2">
+                                    أقرب محطة شغالة: <strong>@{{ site.nearest_station_name }}</strong>
+                                    <span v-if="site.nearest_station_distance_km !== null"> (@{{ site.nearest_station_distance_km }} كم)</span>
+                                </div>
+                                <button @click="focusCandidateOnMap(site)" class="w-full text-xs font-bold bg-brand-light text-brand py-2 rounded-xl hover:bg-brand hover:text-white transition">
+                                    📍 معاينة الموقع والمسافة على الخريطة
+                                </button>
                             </div>
                         </div>
                     </div>
                 </div>
+
+                <!-- ==================== 2. تبويب الفرص الاستثمارية (GIS + الخريطة) ==================== -->
+                <div v-show="investorPage === 'opportunities' || investorPage === 'dashboard'" class="space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-2xl font-extrabold text-slate-900">🗺️ خريطة التحليل المكاني (GIS) وفجوة التغطية</h2>
+                            <p class="text-xs text-slate-500">اضغط على أي موقع مرشح لرسم خط المسافة بينه وبين أقرب محطة عاملة في الزقازيق.</p>
+                        </div>
+                        <div class="flex gap-1.5 bg-white border border-slate-200 p-1 rounded-2xl w-fit">
+                            <button v-for="t in ['ALL', 'EV', 'CNG', 'Hybrid']" :key="t"
+                                @click="investorFilterType = t; renderInvestorMap()"
+                                :class="investorFilterType === t ? 'bg-brand text-white font-bold' : 'text-slate-600 hover:bg-slate-50'"
+                                class="px-3 py-1.5 rounded-xl text-xs transition">
+                                @{{ t === 'ALL' ? 'الكل (' + gisSites.length + ')' : t }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- الخريطة التفاعلية -->
+                    <div class="bg-white border border-slate-200 rounded-3xl p-4 space-y-3 shadow-sm">
+                        <div id="investorMap" class="w-full h-96 rounded-2xl z-10"></div>
+                        <div class="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 px-1">
+                            <div class="flex flex-wrap items-center gap-4">
+                                <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-purple-600 inline-block"></span> موقع مرشح (GIS)</span>
+                                <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-600 inline-block"></span> محطة شغالة حالياً</span>
+                                <span class="flex items-center gap-1.5"><span class="w-5 border-t-2 border-dashed border-rose-500 inline-block"></span> المسافة لأقرب محطة شغالة</span>
+                            </div>
+                            <div v-if="selectedCandidate" class="font-bold text-rose-700 bg-rose-50 px-3 py-1 rounded-full">
+                                @{{ selectedCandidate.site_name }} ← @{{ selectedCandidate.nearest_station_name }} (@{{ selectedCandidate.nearest_station_distance_km ?? '-' }} كم)
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- كروت الفرص الاستثمارية (تظهر بالكامل في تبويب الفرص الاستثمارية) -->
+                    <div v-if="investorPage === 'opportunities'" class="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
+                        <div v-for="site in filteredGisSites" :key="site.site_id"
+                            :class="selectedCandidate?.site_id === site.site_id ? 'ring-2 ring-brand border-brand' : 'border-slate-200'"
+                            class="bg-white border rounded-3xl p-6 space-y-4 shadow-sm transition">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1 rounded-full">ترتيب #@{{ site.coverage_gap_rank }} • @{{ site.station_type }}</span>
+                                <span class="text-xs font-bold text-brand">AHP: @{{ site.ahp_suitability_score }}</span>
+                            </div>
+                            <div>
+                                <h3 class="text-lg font-extrabold text-slate-900">@{{ site.site_name }}</h3>
+                                <p class="text-xs text-slate-500 mt-0.5">@{{ site.corridor || site.study_area }} • (@{{ Number(site.latitude).toFixed(4) }}, @{{ Number(site.longitude).toFixed(4) }})</p>
+                            </div>
+                            <div class="bg-slate-50 rounded-2xl p-3 space-y-1.5 text-xs">
+                                <div class="flex justify-between">
+                                    <span class="text-slate-500">أقرب محطة شغالة:</span>
+                                    <strong class="text-slate-900">@{{ site.nearest_station_name }}</strong>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-slate-500">المسافة عن أقرب محطة (فجوة التغطية):</span>
+                                    <strong class="text-rose-600">@{{ site.nearest_station_distance_km !== null ? site.nearest_station_distance_km + ' كم' : 'غير متوفر' }}</strong>
+                                </div>
+                            </div>
+                            <div class="bg-brand-light rounded-2xl p-3 flex justify-between text-xs">
+                                <span>الإشعاع الشمسي: <strong>@{{ site.solar_score }}</strong></span>
+                                <span>ملاءمة الأرض: <strong>@{{ site.land_score ?? '-' }}</strong></span>
+                                <span>التحليل: <strong>@{{ (site.analysis_date || '').slice(0, 10) }}</strong></span>
+                            </div>
+                            <div class="flex gap-2 pt-1">
+                                <button @click="focusCandidateOnMap(site)" class="flex-1 bg-slate-900 text-white text-xs font-bold py-2.5 rounded-xl hover:bg-slate-800">
+                                    📍 حدد على الخريطة
+                                </button>
+                                <button @click="toggleSaveInvestment(site.site_id)"
+                                    :class="isInvestmentSaved(site.site_id) ? 'bg-amber-100 text-amber-800' : 'bg-brand-light text-brand'"
+                                    class="px-4 text-xs font-bold py-2.5 rounded-xl">
+                                    @{{ isInvestmentSaved(site.site_id) ? '★ محفوظة' : '☆ حفظ الفرصة' }}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================== 3. تبويب استثماراتي ==================== -->
+                <div v-if="investorPage === 'investments'" class="space-y-5">
+                    <div>
+                        <h1 class="text-3xl font-extrabold text-slate-900">💼 استثماراتي (القائمة المختارة للدراسة)</h1>
+                        <p class="text-sm text-slate-500 mt-1">المواقع المرشحة التي قمت بحفظها لمتابعة دراسة الجدوى الميدانية والتراخيص.</p>
+                    </div>
+
+                    <div v-if="mySavedSites.length === 0" class="bg-white border border-slate-200 rounded-3xl p-10 text-center space-y-3">
+                        <div class="text-4xl">📌</div>
+                        <div class="font-bold text-slate-800">لم تقم بحفظ أي فرصة استثمارية بعد</div>
+                        <p class="text-xs text-slate-500">انتقل إلى تبويب "الفرص الاستثمارية (GIS)" واضغط على "حفظ الفرصة" لإضافتها هنا.</p>
+                        <button @click="setInvestorPage('opportunities')" class="bg-brand text-white text-xs font-bold px-5 py-2.5 rounded-xl">استعراض الفرص الـ 11</button>
+                    </div>
+
+                    <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div v-for="site in mySavedSites" :key="site.site_id" class="bg-white border border-slate-200 rounded-3xl p-6 space-y-4">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold bg-emerald-50 text-emerald-700 px-3 py-1 rounded-full">قيد الدراسة الميدانية • #@{{ site.coverage_gap_rank }}</span>
+                                <button @click="toggleSaveInvestment(site.site_id)" class="text-xs text-rose-600 hover:underline">إزالة</button>
+                            </div>
+                            <div>
+                                <h3 class="text-lg font-extrabold text-slate-900">@{{ site.site_name }}</h3>
+                                <p class="text-xs text-slate-500">@{{ formatType(site.station_type) }} • @{{ site.corridor }}</p>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3 text-xs bg-slate-50 p-3 rounded-2xl">
+                                <div>معامل AHP: <strong class="text-brand">@{{ site.ahp_suitability_score }} / 5</strong></div>
+                                <div>أقرب منافس: <strong>@{{ site.nearest_station_distance_km ?? '-' }} كم</strong></div>
+                                <div>تقييم الشمس: <strong>@{{ site.solar_score }}</strong></div>
+                                <div>تقييم الأرض: <strong>@{{ site.land_score ?? '-' }}</strong></div>
+                            </div>
+                            <button @click="focusCandidateOnMap(site)" class="w-full bg-brand text-white text-xs font-bold py-2.5 rounded-xl">عرض الموقع على خريطة GIS</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================== 4. تبويب التقارير المالية والجدوى ==================== -->
+                <div v-if="investorPage === 'reports'" class="space-y-5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h1 class="text-3xl font-extrabold text-slate-900">📄 التقارير المالية ومقارنة المواقع</h1>
+                            <p class="text-sm text-slate-500 mt-1">جدول المقارنة الشامل لنتائج نموذج AHP وفجوات التغطية في مدينة الزقازيق.</p>
+                        </div>
+                        <button @click="exportInvestorCsv" class="bg-brand text-white text-xs font-bold px-4 py-3 rounded-xl hover:opacity-95 w-fit">
+                            ⬇️ تصدير التقرير (Excel / CSV)
+                        </button>
+                    </div>
+
+                    <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-900">
+                        <strong>ملاحظة منهجية:</strong> تقييمات الملاءمة (AHP) تعكس أولوية الموقع بناءً على الإشعاع الشمسي، ملاءمة الأرض، والبعد عن المحطات القائمة. التقديرات المالية الفعلية تُحدد بعد المعاينة الهندسية وعروض الأسعار.
+                    </div>
+
+                    <div class="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-sm">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-right text-xs">
+                                <thead class="bg-slate-900 text-white">
+                                    <tr>
+                                        <th class="p-3.5">#</th>
+                                        <th class="p-3.5">اسم الموقع المرشح</th>
+                                        <th class="p-3.5">النوع</th>
+                                        <th class="p-3.5">المحور المروري</th>
+                                        <th class="p-3.5">AHP</th>
+                                        <th class="p-3.5">الشمس</th>
+                                        <th class="p-3.5">الأرض</th>
+                                        <th class="p-3.5">أقرب محطة شغالة</th>
+                                        <th class="p-3.5">البعد (كم)</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    <tr v-for="site in gisSites" :key="site.site_id" class="hover:bg-slate-50">
+                                        <td class="p-3.5 font-bold text-brand">#@{{ site.coverage_gap_rank }}</td>
+                                        <td class="p-3.5 font-bold text-slate-900">@{{ site.site_name }}</td>
+                                        <td class="p-3.5">@{{ site.station_type }}</td>
+                                        <td class="p-3.5 text-slate-500">@{{ site.corridor }}</td>
+                                        <td class="p-3.5 font-extrabold text-brand">@{{ site.ahp_suitability_score }}</td>
+                                        <td class="p-3.5">@{{ site.solar_score }}</td>
+                                        <td class="p-3.5">@{{ site.land_score ?? '-' }}</td>
+                                        <td class="p-3.5">@{{ site.nearest_station_name }}</td>
+                                        <td class="p-3.5 font-bold text-rose-600">@{{ site.nearest_station_distance_km ?? '-' }} كم</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
             </main>
         </div>
 
@@ -905,7 +1073,10 @@
                     portal: 'customer',
                     customerPage: 'home',
                     adminPage: 'dashboard',
-                    investorPage: 'opportunities',
+                    investorPage: 'dashboard',
+                    investorFilterType: 'ALL',
+                    selectedCandidate: null,
+                    savedInvestments: JSON.parse(localStorage.getItem('ss_investor_saved') || '[]'),
                     token: localStorage.getItem('ss_token') || '',
                     currentUser: JSON.parse(localStorage.getItem('ss_user') || 'null'),
                     userLat: 30.5850,
@@ -952,6 +1123,27 @@
                     },
                     maps: {}
                 };
+            },
+            computed: {
+                filteredGisSites() {
+                    if (this.investorFilterType === 'ALL') return this.gisSites;
+                    return this.gisSites.filter(s => s.station_type === this.investorFilterType);
+                },
+                mySavedSites() {
+                    return this.gisSites.filter(s => this.savedInvestments.includes(s.site_id));
+                },
+                investorStats() {
+                    if (!this.gisSites.length) return {
+                        avgAhp: '0',
+                        avgSolar: '0'
+                    };
+                    const sumAhp = this.gisSites.reduce((a, b) => a + Number(b.ahp_suitability_score || 0), 0);
+                    const sumSol = this.gisSites.reduce((a, b) => a + Number(b.solar_score || 0), 0);
+                    return {
+                        avgAhp: (sumAhp / this.gisSites.length).toFixed(3),
+                        avgSolar: (sumSol / this.gisSites.length).toFixed(2)
+                    };
+                }
             },
             mounted() {
                 this.loadStations().then(() => {
@@ -1207,12 +1399,149 @@
                         await this.quickLogin('investor@smartstation.eg', 'investor');
                         return;
                     }
-                    const [an, sites] = await Promise.all([
-                        this.api('/analytics/summary'),
-                        this.api('/gis-sites')
-                    ]);
-                    this.analytics = an.data;
-                    this.gisSites = sites.data;
+                    if (!this.stations || this.stations.length === 0) {
+                        await this.loadStations();
+                    }
+                    try {
+                        const [an, res] = await Promise.all([
+                            this.api('/analytics/summary').catch(() => ({
+                                data: null
+                            })),
+                            fetch('/api/v1/investor/candidate-sites')
+                        ]);
+                        if (an?.data) this.analytics = an.data;
+                        const geoRes = await res.json();
+                        this.gisSites = (geoRes.features || []).map(f => ({
+                            ...f.properties,
+                            latitude: f.geometry.coordinates[1],
+                            longitude: f.geometry.coordinates[0],
+                            solar_irradiance: f.properties.solar_score,
+                            study_area: 'Zagazig, Sharqia, Egypt'
+                        }));
+                        this.$nextTick(() => this.renderInvestorMap());
+                    } catch (err) {
+                        this.notify('تعذر تحميل مواقع GIS المرشحة', 'error');
+                    }
+                },
+                setInvestorPage(page) {
+                    this.investorPage = page;
+                    if (page === 'dashboard' || page === 'opportunities') {
+                        this.$nextTick(() => this.renderInvestorMap());
+                    }
+                },
+                renderInvestorMap() {
+                    const el = document.getElementById('investorMap');
+                    if (!el) return;
+                    if (this.maps['investorMap']) {
+                        this.maps['investorMap'].remove();
+                    }
+
+                    const map = L.map('investorMap').setView([30.5833, 31.5020], 12);
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        attribution: '&copy; OpenStreetMap contributors'
+                    }).addTo(map);
+
+                    // 1. المحطات الشغالة حالياً (أخضر)
+                    (this.stations || []).forEach(st => {
+                        if (st.latitude && st.longitude) {
+                            L.circleMarker([st.latitude, st.longitude], {
+                                radius: 8,
+                                fillColor: '#059669',
+                                color: '#fff',
+                                weight: 2,
+                                fillOpacity: 0.9
+                            }).addTo(map).bindPopup(`<b>🟢 محطة شغالة: ${st.name}</b><br>النوع: ${this.formatType(st.station_type)}`);
+                        }
+                    });
+
+                    // 2. المواقع المرشحة من GIS (بنفسجي)
+                    const list = this.investorFilterType === 'ALL' ?
+                        this.gisSites :
+                        this.gisSites.filter(s => s.station_type === this.investorFilterType);
+
+                    list.forEach(site => {
+                        const isSelected = this.selectedCandidate?.site_id === site.site_id;
+                        const marker = L.circleMarker([site.latitude, site.longitude], {
+                            radius: isSelected ? 13 : 10,
+                            fillColor: isSelected ? '#E11D48' : '#7C3AED',
+                            color: '#fff',
+                            weight: 2.5,
+                            fillOpacity: 0.95
+                        }).addTo(map);
+
+                        marker.bindPopup(`
+                            <div style="direction:rtl;text-align:right;font-family:sans-serif">
+                                <b>🟣 موقع مرشح (#${site.coverage_gap_rank}): ${site.site_name}</b><br>
+                                النوع المقترح: <b>${site.station_type}</b> | AHP: <b>${site.ahp_suitability_score}</b><br>
+                                أقرب محطة شغالة: <b>${site.nearest_station_name}</b>
+                                ${site.nearest_station_distance_km !== null ? `(${site.nearest_station_distance_km} كم)` : ''}
+                            </div>
+                        `);
+
+                        marker.on('click', () => {
+                            this.selectedCandidate = site;
+                            this.renderInvestorMap();
+                        });
+
+                        if (isSelected) {
+                            marker.openPopup();
+                            if (site.nearest_station_coords) {
+                                const lineCoords = [
+                                    [site.latitude, site.longitude],
+                                    [site.nearest_station_coords[1], site.nearest_station_coords[0]]
+                                ];
+                                L.polyline(lineCoords, {
+                                    color: '#E11D48',
+                                    weight: 3,
+                                    dashArray: '6, 6'
+                                }).addTo(map);
+                                map.fitBounds(lineCoords, {
+                                    padding: [55, 55],
+                                    maxZoom: 14
+                                });
+                            } else {
+                                map.setView([site.latitude, site.longitude], 14);
+                            }
+                        }
+                    });
+
+                    setTimeout(() => map.invalidateSize(), 150);
+                    this.maps['investorMap'] = map;
+                },
+                focusCandidateOnMap(site) {
+                    this.selectedCandidate = site;
+                    this.investorPage = 'opportunities';
+                    this.$nextTick(() => this.renderInvestorMap());
+                },
+                toggleSaveInvestment(siteId) {
+                    const idx = this.savedInvestments.indexOf(siteId);
+                    if (idx >= 0) this.savedInvestments.splice(idx, 1);
+                    else this.savedInvestments.push(siteId);
+                    localStorage.setItem('ss_investor_saved', JSON.stringify(this.savedInvestments));
+                },
+                isInvestmentSaved(siteId) {
+                    return this.savedInvestments.includes(siteId);
+                },
+                exportInvestorCsv() {
+                    const headers = ['Rank', 'Site Name', 'Type', 'Corridor', 'AHP Score', 'Solar Score', 'Land Score', 'Nearest Operating Station', 'Distance (km)'];
+                    const rows = this.gisSites.map(s => [
+                        s.coverage_gap_rank,
+                        `"${s.site_name}"`,
+                        s.station_type,
+                        `"${s.corridor || ''}"`,
+                        s.ahp_suitability_score,
+                        s.solar_score,
+                        s.land_score ?? '',
+                        `"${s.nearest_station_name || ''}"`,
+                        s.nearest_station_distance_km ?? ''
+                    ].join(','));
+                    const blob = new Blob(['\uFEFF' + [headers.join(','), ...rows].join('\n')], {
+                        type: 'text/csv;charset=utf-8;'
+                    });
+                    const link = document.createElement('a');
+                    link.href = URL.createObjectURL(blob);
+                    link.download = 'Zagazig_GIS_Investor_Report.csv';
+                    link.click();
                 },
                 formatType(t) {
                     return t === 'EV' ? 'شحن كهربائي' : (t === 'CNG' ? 'غاز طبيعي' : 'محطة هجينة');

@@ -6,6 +6,9 @@ use App\Http\Controllers\Api\V1\FeedbackController;
 use App\Http\Controllers\Api\V1\GisSiteController;
 use App\Http\Controllers\Api\V1\StationController;
 use App\Http\Controllers\Api\V1\StationOperationController;
+use App\Models\GisCandidateSite;
+use App\Models\Station;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -22,10 +25,73 @@ Route::prefix('v1')->group(function () {
         });
     });
 
-    // 2. Public Discovery (Stations & Reviews)
+    // 2. Public Discovery (Stations, Reviews & Investor GIS Preview)
     Route::get('/stations', [StationController::class, 'index']);
     Route::get('/stations/{station}', [StationController::class, 'show']);
     Route::get('/stations/{station}/feedbacks', [FeedbackController::class, 'stationFeedbacks']);
+
+    Route::get('/investor/candidate-sites', function (Request $request) {
+        $query = GisCandidateSite::orderBy('coverage_gap_rank');
+
+        if ($request->filled('type') && strtoupper((string) $request->input('type')) !== 'ALL') {
+            $query->where('station_type', strtoupper((string) $request->input('type')));
+        }
+
+        $sites = $query->get();
+        $operatingStations = Station::where('verification_status', 'Verified')->get();
+
+        $haversine = function ($lat1, $lon1, $lat2, $lon2) {
+            $r = 6371;
+            $dLat = deg2rad($lat2 - $lat1);
+            $dLon = deg2rad($lon2 - $lon1);
+            $a = sin($dLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLon / 2) ** 2;
+            return round($r * 2 * atan2(sqrt($a), sqrt(1 - $a)), 2);
+        };
+
+        return response()->json([
+            'type' => 'FeatureCollection',
+            'study_area' => 'Zagazig, Sharqia, Egypt',
+            'count' => $sites->count(),
+            'features' => $sites->map(function (GisCandidateSite $site) use ($operatingStations, $haversine) {
+                $nearest = null;
+                $minDist = null;
+
+                foreach ($operatingStations as $st) {
+                    if ($st->latitude && $st->longitude) {
+                        $d = $haversine($site->latitude, $site->longitude, $st->latitude, $st->longitude);
+                        if ($minDist === null || $d < $minDist) {
+                            $minDist = $d;
+                            $nearest = $st;
+                        }
+                    }
+                }
+
+                return [
+                    'type' => 'Feature',
+                    'geometry' => [
+                        'type' => 'Point',
+                        'coordinates' => [(float) $site->longitude, (float) $site->latitude],
+                    ],
+                    'properties' => [
+                        'site_id'                     => $site->site_id,
+                        'source_fid'                  => $site->source_fid,
+                        'site_name'                   => $site->site_name,
+                        'station_type'                => $site->station_type,
+                        'corridor'                    => $site->corridor,
+                        'ahp_suitability_score'       => $site->ahp_suitability_score,
+                        'solar_score'                 => $site->solar_irradiance,
+                        'land_score'                  => $site->land_score,
+                        'coverage_gap_rank'           => $site->coverage_gap_rank,
+                        'analysis_date'               => optional($site->analysis_date)->format('Y-m-d'),
+                        'nearest_station_name'        => $nearest->name ?? 'لا توجد محطة قريبة مسجلة',
+                        'nearest_station_type'        => $nearest->station_type ?? null,
+                        'nearest_station_distance_km' => $minDist,
+                        'nearest_station_coords'      => $nearest ? [(float) $nearest->longitude, (float) $nearest->latitude] : null,
+                    ],
+                ];
+            }),
+        ]);
+    });
 
     // 3. Protected Routes
     Route::middleware('auth:sanctum')->group(function () {
