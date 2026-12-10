@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\QueueService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -75,6 +76,10 @@ class ImportGisGeoJson extends Command
             $stationType = $props['station_type'] ?? $props['type'] ?? 'CNG';
             $name = $props['name'] ?? $props['site_name'] ?? 'Unnamed Station';
             $address = $props['address'] ?? 'Zagazig, Sharqia';
+            if (DB::table('stations')->where('name', $name)->exists()) {
+                continue; // already imported
+            }
+
             $stationId = (string) Str::uuid();
 
             $stationData = $this->prepareRow('stations', [
@@ -105,21 +110,21 @@ class ImportGisGeoJson extends Command
         // 1. توليد الطرمبات أو الشواحن حسب نوع المحطة
         if ($stationType === 'CNG') {
             $units = [
-                ['unit_category' => 'CNG_Dispenser', 'connector_or_nozzle_type' => 'NGV1 High-Flow #1', 'power_kw_or_pressure_bar' => 200, 'availability_status' => 'Available'],
-                ['unit_category' => 'CNG_Dispenser', 'connector_or_nozzle_type' => 'NGV1 High-Flow #2', 'power_kw_or_pressure_bar' => 200, 'availability_status' => 'Available'],
-                ['unit_category' => 'CNG_Dispenser', 'connector_or_nozzle_type' => 'NGV1 Standard #3', 'power_kw_or_pressure_bar' => 200, 'availability_status' => $waitMins > 10 ? 'Busy' : 'Available'],
-                ['unit_category' => 'CNG_Dispenser', 'connector_or_nozzle_type' => 'NGV1 Standard #4', 'power_kw_or_pressure_bar' => 200, 'availability_status' => 'Available'],
+                ['unit_category' => 'CNG_Pump', 'connector_or_nozzle_type' => 'NGV1 High-Flow #1', 'power_kw_or_pressure_bar' => 200, 'availability_status' => 'Available'],
+                ['unit_category' => 'CNG_Pump', 'connector_or_nozzle_type' => 'NGV1 High-Flow #2', 'power_kw_or_pressure_bar' => 200, 'availability_status' => 'Available'],
+                ['unit_category' => 'CNG_Pump', 'connector_or_nozzle_type' => 'NGV1 Standard #3', 'power_kw_or_pressure_bar' => 200, 'availability_status' => $waitMins > 10 ? 'Occupied' : 'Available'],
+                ['unit_category' => 'CNG_Pump', 'connector_or_nozzle_type' => 'NGV1 Standard #4', 'power_kw_or_pressure_bar' => 200, 'availability_status' => 'Available'],
             ];
         } elseif ($stationType === 'EV') {
             $units = [
                 ['unit_category' => 'EV_Charger', 'connector_or_nozzle_type' => 'CCS2 DC Fast #1', 'power_kw_or_pressure_bar' => 120, 'availability_status' => 'Available'],
-                ['unit_category' => 'EV_Charger', 'connector_or_nozzle_type' => 'CCS2 DC Fast #2', 'power_kw_or_pressure_bar' => 120, 'availability_status' => $waitMins > 10 ? 'Busy' : 'Available'],
+                ['unit_category' => 'EV_Charger', 'connector_or_nozzle_type' => 'CCS2 DC Fast #2', 'power_kw_or_pressure_bar' => 120, 'availability_status' => $waitMins > 10 ? 'Occupied' : 'Available'],
                 ['unit_category' => 'EV_Charger', 'connector_or_nozzle_type' => 'Type 2 AC #3', 'power_kw_or_pressure_bar' => 22, 'availability_status' => 'Available'],
             ];
         } else {
             $units = [
-                ['unit_category' => 'CNG_Dispenser', 'connector_or_nozzle_type' => 'NGV1 High-Flow #1', 'power_kw_or_pressure_bar' => 200, 'availability_status' => 'Available'],
-                ['unit_category' => 'CNG_Dispenser', 'connector_or_nozzle_type' => 'NGV1 High-Flow #2', 'power_kw_or_pressure_bar' => 200, 'availability_status' => 'Busy'],
+                ['unit_category' => 'CNG_Pump', 'connector_or_nozzle_type' => 'NGV1 High-Flow #1', 'power_kw_or_pressure_bar' => 200, 'availability_status' => 'Available'],
+                ['unit_category' => 'CNG_Pump', 'connector_or_nozzle_type' => 'NGV1 High-Flow #2', 'power_kw_or_pressure_bar' => 200, 'availability_status' => 'Occupied'],
                 ['unit_category' => 'EV_Charger', 'connector_or_nozzle_type' => 'CCS2 DC Fast #1', 'power_kw_or_pressure_bar' => 150, 'availability_status' => 'Available'],
                 ['unit_category' => 'EV_Charger', 'connector_or_nozzle_type' => 'Type 2 AC #2', 'power_kw_or_pressure_bar' => 22, 'availability_status' => 'Available'],
             ];
@@ -139,18 +144,18 @@ class ImportGisGeoJson extends Command
         ];
 
         foreach ($services as $srv) {
-            DB::table('services')->insert($this->prepareRow('services', array_merge($srv, [
+            DB::table('station_services')->insert($this->prepareRow('station_services', array_merge($srv, [
                 'station_id' => $stationId,
             ])));
         }
 
         // 3. تسجيل حالة الطابور المبدئية
-        $category = $waitMins <= 7 ? 'Low' : ($waitMins <= 15 ? 'Medium' : 'Crowded');
         DB::table('queue_statuses')->insert($this->prepareRow('queue_statuses', [
             'station_id'          => $stationId,
-            'queue_category'      => $category,
+            'queue_category'      => QueueService::categoryFor($waitMins),
             'estimated_wait_mins' => $waitMins,
-            'vehicles_count'      => max(0, (int) round($waitMins / 3)),
+            'source_type'         => 'test_import',
+            'observed_at'         => now(),
         ]));
     }
 
@@ -160,22 +165,32 @@ class ImportGisGeoJson extends Command
 
         foreach ($features as $index => $feature) {
             $props = $feature['properties'] ?? [];
-            $geometryJson = json_encode($feature['geometry']);
             $coords = $feature['geometry']['coordinates'] ?? [31.5050, 30.5850];
-            $lng = is_array($coords[0]) ? (float) $coords[0][0] : (float) $coords[0];
-            $lat = is_array($coords[0]) ? (float) $coords[0][1] : (float) $coords[1];
+            $lng = (float) (is_array($coords[0]) ? $coords[0][0] : $coords[0]);
+            $lat = (float) (is_array($coords[0]) ? $coords[0][1] : $coords[1]);
+
+            $name = $props['site_name'] ?? 'Zagazig-Site-' . ($index + 1);
+            if (DB::table('gis_candidate_sites')->where('site_name', $name)->exists()) {
+                continue; // already imported
+            }
+
+            $type = $props['recommended_station_type'] ?? $props['station_type'] ?? 'Hybrid';
 
             $row = $this->prepareRow('gis_candidate_sites', [
-                'site_name'                => $props['site_name'] ?? 'Zagazig-Site-' . ($index + 1),
-                'study_area'               => $props['study_area'] ?? 'Zagazig',
-                'recommended_station_type' => $props['recommended_station_type'] ?? 'Hybrid',
-                'ahp_suitability_score'    => (float) ($props['ahp_suitability_score'] ?? 0.85),
-                'solar_irradiance'         => (float) ($props['solar_irradiance'] ?? 5.75),
+                'site_name'                => $name,
+                'study_area'               => $props['study_area'] ?? config('smartstation.study_area'),
+                'station_type'             => $type,
+                'recommended_station_type' => $type,
+                'corridor'                 => $props['corridor'] ?? null,
+                // AHP final score is on a 0-5 scale
+                'ahp_suitability_score'    => (float) ($props['final_score'] ?? $props['ahp_suitability_score'] ?? 0),
+                'solar_irradiance'         => isset($props['solar_score']) ? (float) $props['solar_score'] : null,
+                'land_score'               => isset($props['land_score']) ? (float) $props['land_score'] : null,
                 'coverage_gap_rank'        => (int) ($props['coverage_gap_rank'] ?? ($index + 1)),
                 'analysis_date'            => $props['analysis_date'] ?? now()->toDateString(),
                 'latitude'                 => $lat,
                 'longitude'                => $lng,
-            ], "ST_Force2D(ST_SetSRID(ST_GeomFromGeoJSON('{$geometryJson}'), 4326))");
+            ], "ST_SetSRID(ST_MakePoint({$lng}, {$lat}), 4326)");
 
             DB::table('gis_candidate_sites')->insert($row);
             $imported++;

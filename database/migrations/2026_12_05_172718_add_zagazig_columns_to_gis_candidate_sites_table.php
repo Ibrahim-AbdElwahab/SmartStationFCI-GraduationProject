@@ -33,8 +33,9 @@ return new class extends Migration
             }
         });
 
+        // 'geom' already exists (geography) from the create migration; only add it if somehow missing.
         if (!Schema::hasColumn('gis_candidate_sites', 'geom')) {
-            DB::statement('ALTER TABLE gis_candidate_sites ADD COLUMN geom geometry(Point, 4326)');
+            DB::statement('ALTER TABLE gis_candidate_sites ADD COLUMN geom geography(Geometry, 4326)');
         }
     }
 

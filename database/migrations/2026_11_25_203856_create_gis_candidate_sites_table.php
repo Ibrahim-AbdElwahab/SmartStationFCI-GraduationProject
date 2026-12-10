@@ -11,8 +11,8 @@ return new class extends Migration {
         Schema::create('gis_candidate_sites', function (Blueprint $table) {
             $table->uuid('site_id')->primary();
             $table->string('site_name', 150);
-            $table->string('study_area', 150)->default('New Administrative Capital');
-            $table->decimal('ahp_suitability_score', 6, 3);
+            $table->string('study_area', 150)->default('Zagazig, Sharqia, Egypt');
+            $table->decimal('ahp_suitability_score', 6, 3); // AHP final score on a 0-5 scale
             $table->decimal('solar_irradiance', 8, 2)->nullable();
             $table->integer('coverage_gap_rank')->nullable();
             $table->date('analysis_date');

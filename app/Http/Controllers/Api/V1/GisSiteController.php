@@ -20,7 +20,8 @@ class GisSiteController extends Controller
         $validated = $request->validate([
             'study_area'   => ['nullable', 'string', 'max:150'],
             'station_type' => ['nullable', 'in:EV,CNG,Hybrid'],
-            'min_score'    => ['nullable', 'numeric', 'between:0,1'],
+            'min_score'    => ['nullable', 'numeric', 'between:0,5'],
+            'per_page'     => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
         $query = GisCandidateSite::query()
@@ -41,14 +42,7 @@ class GisSiteController extends Controller
             $query->where('ahp_suitability_score', '>=', $validated['min_score']);
         }
 
-        $sites = $query->get();
-
-        return response()->json([
-            'success' => true,
-            'message' => 'GIS candidate sites retrieved.',
-            'count'   => $sites->count(),
-            'data'    => $sites,
-        ]);
+        return $this->listResponse($request, $query, 'GIS candidate sites retrieved.');
     }
 
     /**
@@ -62,28 +56,34 @@ class GisSiteController extends Controller
             'recommended_station_type' => ['sometimes', 'in:EV,CNG,Hybrid'],
             'latitude'                 => ['required', 'numeric', 'between:-90,90'],
             'longitude'                => ['required', 'numeric', 'between:-180,180'],
-            'ahp_suitability_score'    => ['required', 'numeric', 'between:0,1'],
+            'ahp_suitability_score'    => ['required', 'numeric', 'between:0,5'],
             'solar_irradiance'         => ['nullable', 'numeric', 'min:0'],
             'coverage_gap_rank'        => ['nullable', 'integer', 'min:1'],
             'analysis_date'            => ['required', 'date'],
+            'corridor'                 => ['nullable', 'string', 'max:150'],
+            'land_score'               => ['nullable', 'numeric', 'between:0,5'],
         ]);
+
+        $type = $validated['recommended_station_type'] ?? 'EV';
 
         $site = GisCandidateSite::create([
             'site_name'                => $validated['site_name'],
-            'study_area'               => $validated['study_area'] ?? 'New Administrative Capital',
-            'recommended_station_type' => $validated['recommended_station_type'] ?? 'EV',
+            'study_area'               => $validated['study_area'] ?? config('smartstation.study_area'),
+            'recommended_station_type' => $type,
+            'station_type'             => $type,
+            'corridor'                 => $validated['corridor'] ?? null,
+            'land_score'               => $validated['land_score'] ?? null,
+            'latitude'                 => $validated['latitude'],
+            'longitude'                => $validated['longitude'],
             'ahp_suitability_score'    => $validated['ahp_suitability_score'],
             'solar_irradiance'         => $validated['solar_irradiance'] ?? null,
             'coverage_gap_rank'        => $validated['coverage_gap_rank'] ?? null,
             'analysis_date'            => $validated['analysis_date'],
         ]);
 
-        $lng = (float) $validated['longitude'];
-        $lat = (float) $validated['latitude'];
-
         DB::statement(
-            "UPDATE gis_candidate_sites SET geom = ST_GeogFromText('SRID=4326;POINT({$lng} {$lat})') WHERE site_id = ?",
-            [$site->site_id]
+            'UPDATE gis_candidate_sites SET geom = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography WHERE site_id = ?',
+            [(float) $validated['longitude'], (float) $validated['latitude'], $site->site_id]
         );
 
         $freshSite = GisCandidateSite::selectRaw('gis_candidate_sites.*, ST_Y(ST_Centroid(geom::geometry)) AS latitude, ST_X(ST_Centroid(geom::geometry)) AS longitude')

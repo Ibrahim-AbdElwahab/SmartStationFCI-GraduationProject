@@ -157,7 +157,7 @@ class StationOperationController extends Controller
         }
 
         $validated = $request->validate([
-            'queue_category'      => ['required', 'in:Empty,Medium,Crowded,Unknown'],
+            'queue_category'      => ['required', 'in:Empty,Low,Medium,Crowded,Unknown'],
             'estimated_wait_mins' => ['nullable', 'integer', 'min:0', 'max:300'],
             'source_type'         => ['sometimes', 'in:operator_manual,telemetry,test_import'],
         ]);

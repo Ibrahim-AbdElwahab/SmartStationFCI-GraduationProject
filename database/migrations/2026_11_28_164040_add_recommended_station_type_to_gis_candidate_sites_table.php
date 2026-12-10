@@ -8,7 +8,7 @@ return new class extends Migration {
     public function up(): void
     {
         Schema::table('gis_candidate_sites', function (Blueprint $table) {
-            $table->string('recommended_station_type', 20)->default('EV')->after('study_area');
+            $table->string('recommended_station_type', 20)->default('EV');
         });
     }
 

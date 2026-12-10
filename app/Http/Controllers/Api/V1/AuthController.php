@@ -78,6 +78,34 @@ class AuthController extends Controller
         ]);
     }
 
+    /**
+     * Demo only: issue a token for one of the seeded demo accounts without a password.
+     * Disabled (404) unless DEMO_MODE=true.
+     */
+    public function demoLogin(Request $request): JsonResponse
+    {
+        abort_unless(config('smartstation.demo_mode'), 404);
+
+        $validated = $request->validate([
+            'email' => ['required', 'email', 'ends_with:@smartstation.eg'],
+        ]);
+
+        $user = User::where('email', $validated['email'])->where('account_status', 'Active')->first();
+        if (!$user) {
+            return response()->json(['success' => false, 'message' => 'Demo account not found.'], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Demo login successful.',
+            'data'    => [
+                'user'       => $user,
+                'token'      => $user->createToken('smart_station_demo_token')->plainTextToken,
+                'token_type' => 'Bearer',
+            ],
+        ]);
+    }
+
     public function me(Request $request): JsonResponse
     {
         return response()->json([
@@ -96,16 +124,13 @@ class AuthController extends Controller
             'message' => 'Logged out successfully.',
         ]);
     }
+
     /**
      * Admin: List all registered users
      */
-    public function adminUsers(): JsonResponse
+    public function adminUsers(Request $request): JsonResponse
     {
-        return response()->json([
-            'success' => true,
-            'message' => 'Users retrieved.',
-            'data'    => User::latest()->get(),
-        ]);
+        return $this->listResponse($request, User::latest(), 'Users retrieved.');
     }
 
     /**
@@ -120,6 +145,10 @@ class AuthController extends Controller
         $user = User::where('user_id', $userId)->first();
         if (!$user) {
             return response()->json(['success' => false, 'message' => 'User not found.'], 404);
+        }
+
+        if ($user->user_id === $request->user()->user_id) {
+            return response()->json(['success' => false, 'message' => 'You cannot change your own account status.'], 422);
         }
 
         $user->update(['account_status' => $validated['account_status']]);

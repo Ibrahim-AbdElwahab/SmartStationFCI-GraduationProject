@@ -1,59 +1,133 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# ⚡ Smart Station — محطات الطاقة الذكية
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+> Graduation project — Faculty of Computers & Information (FCI)
+> منصة ذكية لاكتشاف وحجز محطات شحن السيارات الكهربائية (EV) ومحطات الغاز الطبيعي (CNG) في **الزقازيق – الشرقية**،
+> مع تحليل GIS (AHP) لاقتراح أفضل مواقع لإنشاء محطات جديدة للمستثمرين.
 
-## About Laravel
+[![tests](https://github.com/Ibrahim-AbdElwahab/SmartStationFCI-GraduationProject/actions/workflows/tests.yml/badge.svg)](https://github.com/Ibrahim-AbdElwahab/SmartStationFCI-GraduationProject/actions)
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## 🎯 المشكلة والحل
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+| المشكلة | حل Smart Station |
+|---|---|
+| السائق لا يعرف أقرب محطة متاحة ولا حجم الزحام فيها | بحث مكاني (PostGIS) بالمسافة والنوع والموصل + حالة الطابور اللحظية |
+| طوابير طويلة على محطات الغاز والشحن | حجز موعد (`scheduled_slot`) أو تذكرة طابور (`queue_token`) مع تقدير زمن الانتظار |
+| المستثمر لا يعرف أين يبني محطة جديدة | مواقع مرشحة مرتبة بتحليل **AHP** (درجة ملاءمة الأرض + الإشعاع الشمسي → درجة نهائية من 5) |
+| لا توجد جهة تضمن صحة بيانات المحطات | توثيق المحطات بواسطة مدير النظام + تقييمات وشكاوى مع ردود المشغّلين |
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## 👥 الأدوار (RBAC)
 
-## Learning Laravel
+| الدور | الصلاحيات |
+|---|---|
+| **Driver** (سائق) | بحث المحطات، حجز/إلغاء، تقييم وشكاوى |
+| **Station_Operator** (مشغّل) | تسجيل محطات ووحدات وخدمات، تحديث الطابور، متابعة الحجوزات (check-in)، الرد على الشكاوى |
+| **Investor** (مستثمر) | المواقع المرشحة وتحليلات السوق |
+| **System_Admin** (مدير) | توثيق المحطات، إدارة المستخدمين، استيراد بيانات GIS، متابعة كل الحجوزات |
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+## 🧱 التقنيات
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Laravel 12 (PHP 8.2+) · Laravel Sanctum (Bearer tokens) · PostgreSQL 16 + **PostGIS** · Vue 3 + Tailwind + Leaflet (واجهة عربية RTL) · PHPUnit · Docker · GitHub Actions
 
-## Laravel Sponsors
+```
+┌────────────┐   HTTPS/JSON    ┌──────────────────────┐    SQL/PostGIS    ┌──────────────┐
+│ Vue 3 SPA  │ ──────────────► │ Laravel 12 REST API  │ ────────────────► │ PostgreSQL + │
+│ (/app)     │ ◄────────────── │ /api/v1 + Sanctum    │ ◄──────────────── │   PostGIS    │
+└────────────┘                 └──────────┬───────────┘                   └──────────────┘
+                                          │ schedule:run (every minute)
+                                          ▼
+                                bookings:expire  →  releases unused queue slots
+```
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+مخطط قاعدة البيانات: [`docs/ERD.md`](docs/ERD.md) · توثيق الـ API: [`docs/API.md`](docs/API.md) · منهجية الـ GIS: [`docs/GIS_METHODOLOGY.md`](docs/GIS_METHODOLOGY.md)
 
-### Premium Partners
+## 🚀 التشغيل السريع (Docker — أمر واحد)
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+```bash
+git clone https://github.com/Ibrahim-AbdElwahab/SmartStationFCI-GraduationProject.git
+cd SmartStationFCI-GraduationProject
+docker compose up --build
+```
 
-## Contributing
+افتح <http://localhost:8000/app> — قاعدة البيانات (PostGIS) والـ migrations وبيانات الديمو تُجهَّز تلقائيًا.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## 🛠️ التشغيل المحلي (بدون Docker)
 
-## Code of Conduct
+المتطلبات: PHP ≥ 8.2 (امتداد `pdo_pgsql`) · Composer · PostgreSQL مع **PostGIS** · Node (اختياري).
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
 
-## Security Vulnerabilities
+# أنشئ قاعدة البيانات وفعّل PostGIS (مرة واحدة)
+createdb smartstation && psql smartstation -c "CREATE EXTENSION IF NOT EXISTS postgis;"
+# عدّل DB_* في .env ثم:
+php artisan migrate --seed
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+php artisan serve                 # http://127.0.0.1:8000/app
+php artisan schedule:work         # (نافذة ثانية) تنفيذ bookings:expire كل دقيقة
+```
 
-## License
+### حسابات الديمو (عند `DEMO_MODE=true` فقط)
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+| الدور | البريد | كلمة المرور |
+|---|---|---|
+| System_Admin | admin@smartstation.eg | password123 |
+| Station_Operator | operator@smartstation.eg | password123 |
+| Driver | driver@smartstation.eg | password123 |
+| Investor | investor@smartstation.eg | password123 |
+
+في وضع الديمو تظهر أزرار تبديل الدور في أسفل الواجهة وصفحة اختبار الـ API على `/demo`.
+**على السيرفر الحقيقي:** `DEMO_MODE=false` و`APP_DEBUG=false`، وغيّر/احذف حسابات الـ seeder، وحدّد `CORS_ALLOWED_ORIGINS`.
+
+## 🗺️ استيراد بيانات GIS
+
+```bash
+php artisan gis:import-candidates                       # 11 موقعًا مرشحًا للزقازيق (AHP) + الترتيب
+php artisan gis:import stations database/data/stations.geojson   # محطات قائمة + وحدات + خدمات + طابور
+php artisan bookings:expire                             # إنهاء الحجوزات المنتهية يدويًا
+```
+
+الأوامر **idempotent** (تشغيلها مرتين لا يكرر البيانات).
+
+## 🧪 الاختبارات
+
+```bash
+createdb smartstation_test && psql smartstation_test -c "CREATE EXTENSION IF NOT EXISTS postgis;"
+php artisan test
+```
+
+> ⚠️ الاختبارات تستخدم `RefreshDatabase` وتمسح قاعدة `smartstation_test` — لا تشغّلها على قاعدة بياناتك الحقيقية.
+
+تغطي: دورة العمل الكاملة للأدوار الأربعة، قواعد الحجز (طابور ممتلئ، تعارض المواعيد، حجز مكرر، توثيق المحطة)،
+الأمان (صلاحيات، حسابات موقوفة، SQL wildcards، demo-login)، استيراد GIS، المسافات (Haversine)، وتصنيف الطابور.
+
+## 🔐 ملاحظات أمنية
+
+- Rate limiting على `login` (10/د) و`register` (5/د).
+- التوكنات تنتهي بعد `SANCTUM_TOKEN_EXPIRATION` دقيقة (افتراضي 7 أيام).
+- كل مدخلات SQL المكانية عبر bindings، والحجز داخل transaction مع `lockForUpdate`.
+- التسجيل العام يسمح فقط بدوري Driver وStation_Operator؛ باقي الأدوار بيد المدير.
+- المشغّل لا يستطيع تعديل محطة أو وحدة أو حجز لا يملكها.
+
+## 📂 هيكل المشروع
+
+```
+app/Http/Controllers/Api/V1   Auth · Station · StationOperation · Booking · Feedback · GisSite · Investor
+app/Services/QueueService.php  حساب زمن/فئة الطابور
+app/Support/Geo.php            Haversine
+app/Console/Commands           gis:import · gis:import-candidates · bookings:expire
+database/migrations · seeders · data/*.geojson
+resources/views/app.blade.php  الواجهة (Vue 3) — المكتبات محلية في public/vendor
+tests/                         Feature + Unit
+docs/                          ERD · API · GIS methodology
+```
+
+## 👨‍🎓 الفريق
+
+<!-- TODO: أضيفوا أسماء أعضاء الفريق + المشرف + السنة الدراسية -->
+| الاسم | الدور |
+|---|---|
+| … | … |
+
+**المشرف:** …

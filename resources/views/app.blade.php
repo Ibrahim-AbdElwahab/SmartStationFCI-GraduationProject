@@ -8,9 +8,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="{{ asset('vendor/vue.global.prod.js') }}"></script>
+    <link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}" />
+    <script src="{{ asset('vendor/leaflet/leaflet.js') }}"></script>
+    <script>window.SS_DEMO = @json((bool) config('smartstation.demo_mode'));</script>
     <script>
         tailwind.config = {
             theme: {
@@ -1052,12 +1053,23 @@
             </div>
         </footer>
 
-        <!-- ==================== FLOATING TEST ROLE SWITCHER ==================== -->
-        <div class="fixed bottom-4 left-4 z-40 bg-slate-900/95 text-white p-2.5 rounded-2xl shadow-2xl border border-slate-700 flex flex-wrap items-center gap-1.5 text-xs">
+        <!-- ==================== FLOATING ROLE SWITCHER (DEMO_MODE=true) / LOGIN BOX ==================== -->
+        <div v-if="demoMode" class="fixed bottom-4 left-4 z-40 bg-slate-900/95 text-white p-2.5 rounded-2xl shadow-2xl border border-slate-700 flex flex-wrap items-center gap-1.5 text-xs">
             <span class="px-2 text-slate-400 font-bold">🧪 وضع الاختبار (@{{ currentUser?.role || 'Guest' }}):</span>
             <button @click="quickLogin('driver@smartstation.eg', 'customer')" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold">سائق (Driver)</button>
             <button @click="quickLogin('admin@smartstation.eg', 'admin')" class="px-2.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 font-bold">بوابة الإدارة (Admin)</button>
             <button @click="quickLogin('investor@smartstation.eg', 'investor')" class="px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 font-bold">بوابة المستثمر (Investor)</button>
+        </div>
+        <div v-else class="fixed bottom-4 left-4 z-40 bg-white text-slate-800 p-3 rounded-2xl shadow-2xl border border-slate-200 flex flex-wrap items-center gap-2 text-xs">
+            <template v-if="currentUser">
+                <span class="font-bold">@{{ currentUser.full_name }} (@{{ currentUser.role }})</span>
+                <button @click="logout()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-white font-bold">تسجيل الخروج</button>
+            </template>
+            <template v-else>
+                <input v-model="loginForm.email" type="email" placeholder="البريد الإلكتروني" class="border border-slate-300 rounded-lg px-2 py-1.5 w-40" />
+                <input v-model="loginForm.password" type="password" placeholder="كلمة المرور" class="border border-slate-300 rounded-lg px-2 py-1.5 w-32" @keyup.enter="login()" />
+                <button @click="login()" class="px-2.5 py-1.5 rounded-xl bg-brand text-white font-bold">دخول</button>
+            </template>
         </div>
 
     </div>
@@ -1077,6 +1089,8 @@
                     investorFilterType: 'ALL',
                     selectedCandidate: null,
                     savedInvestments: JSON.parse(localStorage.getItem('ss_investor_saved') || '[]'),
+                    demoMode: window.SS_DEMO === true,
+                    loginForm: { email: '', password: '' },
                     token: localStorage.getItem('ss_token') || '',
                     currentUser: JSON.parse(localStorage.getItem('ss_user') || 'null'),
                     userLat: 30.5850,
@@ -1187,19 +1201,49 @@
                     return json;
                 },
                 async quickLogin(email, targetPortal) {
-                    const res = await this.api('/auth/login', {
+                    // Demo only: the server refuses (404) unless DEMO_MODE=true
+                    const res = await this.api('/auth/demo-login', {
                         method: 'POST',
-                        body: JSON.stringify({
-                            email,
-                            password: 'password123'
-                        })
+                        body: JSON.stringify({ email })
                     });
-                    this.token = res.data.token;
-                    this.currentUser = res.data.user;
-                    localStorage.setItem('ss_token', this.token);
-                    localStorage.setItem('ss_user', JSON.stringify(this.currentUser));
+                    this.setSession(res.data);
                     this.notify(`تم تسجيل الدخول كـ ${this.currentUser.full_name}`);
                     this.switchPortal(targetPortal);
+                },
+                setSession(data) {
+                    this.token = data.token;
+                    this.currentUser = data.user;
+                    localStorage.setItem('ss_token', this.token);
+                    localStorage.setItem('ss_user', JSON.stringify(this.currentUser));
+                },
+                async login() {
+                    const res = await this.api('/auth/login', {
+                        method: 'POST',
+                        body: JSON.stringify(this.loginForm)
+                    });
+                    this.setSession(res.data);
+                    this.loginForm.password = '';
+                    this.notify(`أهلاً ${this.currentUser.full_name}`);
+                    const role = this.currentUser.role;
+                    this.switchPortal(role === 'System_Admin' ? 'admin' : (role === 'Investor' ? 'investor' : 'customer'));
+                },
+                async logout() {
+                    try { await this.api('/auth/logout', { method: 'POST' }); } catch (e) { /* token may already be expired */ }
+                    this.token = '';
+                    this.currentUser = null;
+                    localStorage.removeItem('ss_token');
+                    localStorage.removeItem('ss_user');
+                    this.switchPortal('customer');
+                },
+                // Returns true when a user is logged in. In demo mode it logs in the demo account automatically;
+                // otherwise it asks the user to log in.
+                async ensureLogin(email, targetPortal) {
+                    if (this.demoMode) {
+                        await this.quickLogin(email, targetPortal);
+                        return true;
+                    }
+                    this.notify('من فضلك سجّل الدخول أولاً', 'error');
+                    return false;
                 },
                 async switchPortal(target) {
                     this.portal = target;
@@ -1277,7 +1321,7 @@
                 },
                 async submitBooking() {
                     if (!this.token) {
-                        await this.quickLogin('driver@smartstation.eg', 'customer');
+                        if (!await this.ensureLogin('driver@smartstation.eg', 'customer')) return;
                         this.customerPage = 'reservation';
                     }
                     const res = await this.api('/bookings', {
@@ -1292,7 +1336,7 @@
                 },
                 async submitFeedback(category) {
                     if (!this.token) {
-                        await this.quickLogin('driver@smartstation.eg', 'customer');
+                        if (!await this.ensureLogin('driver@smartstation.eg', 'customer')) return;
                         this.customerPage = 'feedback';
                     }
                     const comment = category === 'Rating' ?
@@ -1335,7 +1379,7 @@
                 },
                 async loadAdminData() {
                     if (!this.token || this.currentUser?.role !== 'System_Admin') {
-                        await this.quickLogin('admin@smartstation.eg', 'admin');
+                        await this.ensureLogin('admin@smartstation.eg', 'admin');
                         return;
                     }
                     const [an, st, us, fb, bk] = await Promise.all([
@@ -1396,7 +1440,7 @@
                 },
                 async loadInvestorData() {
                     if (!this.token || !['Investor', 'System_Admin'].includes(this.currentUser?.role)) {
-                        await this.quickLogin('investor@smartstation.eg', 'investor');
+                        await this.ensureLogin('investor@smartstation.eg', 'investor');
                         return;
                     }
                     if (!this.stations || this.stations.length === 0) {

@@ -38,23 +38,24 @@ class ImportCandidateSites extends Command
                 $props = $feature['properties'] ?? [];
                 $coords = $feature['geometry']['coordinates'] ?? [];
 
-                $lng = (float) ($coords[0] ?? $props['longitude']);
-                $lat = (float) ($coords[1] ?? $props['latitude']);
+                $lng = (float) ($coords[0] ?? $props['longitude'] ?? 0);
+                $lat = (float) ($coords[1] ?? $props['latitude'] ?? 0);
 
                 GisCandidateSite::updateOrCreate(
                     ['source_fid' => (int) $props['fid']],
                     [
                         'site_name'             => $props['site_name'],
                         'station_type'          => $props['station_type'],
+                        'recommended_station_type' => $props['station_type'],
                         'corridor'              => $props['corridor'] ?? null,
-                        'study_area'            => 'Zagazig, Sharqia, Egypt',
+                        'study_area'            => config('smartstation.study_area'),
                         'latitude'              => $lat,
                         'longitude'             => $lng,
                         'ahp_suitability_score' => (float) $props['final_score'],
                         'solar_irradiance'      => isset($props['solar_score']) ? (float) $props['solar_score'] : null,
                         'land_score'            => isset($props['land_score']) ? (float) $props['land_score'] : null,
                         'analysis_date'         => now()->toDateString(),
-                        'geom'                  => DB::raw("ST_SetSRID(ST_MakePoint({$lng}, {$lat}), 4326)"),
+                        'geom'                  => DB::raw("ST_SetSRID(ST_MakePoint({$lng}, {$lat}), 4326)::geography"),
                     ]
                 );
             }

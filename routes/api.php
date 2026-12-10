@@ -4,11 +4,9 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BookingController;
 use App\Http\Controllers\Api\V1\FeedbackController;
 use App\Http\Controllers\Api\V1\GisSiteController;
+use App\Http\Controllers\Api\V1\InvestorController;
 use App\Http\Controllers\Api\V1\StationController;
 use App\Http\Controllers\Api\V1\StationOperationController;
-use App\Models\GisCandidateSite;
-use App\Models\Station;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -16,8 +14,9 @@ Route::prefix('v1')->group(function () {
 
     // 1. Authentication
     Route::prefix('auth')->group(function () {
-        Route::post('/register', [AuthController::class, 'register']);
-        Route::post('/login', [AuthController::class, 'login']);
+        Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
+        Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+        Route::post('/demo-login', [AuthController::class, 'demoLogin'])->middleware('throttle:30,1');
 
         Route::middleware('auth:sanctum')->group(function () {
             Route::get('/me', [AuthController::class, 'me']);
@@ -30,74 +29,13 @@ Route::prefix('v1')->group(function () {
     Route::get('/stations/{station}', [StationController::class, 'show']);
     Route::get('/stations/{station}/feedbacks', [FeedbackController::class, 'stationFeedbacks']);
 
-    Route::get('/investor/candidate-sites', function (Request $request) {
-        $query = GisCandidateSite::orderBy('coverage_gap_rank');
-
-        if ($request->filled('type') && strtoupper((string) $request->input('type')) !== 'ALL') {
-            $query->where('station_type', strtoupper((string) $request->input('type')));
-        }
-
-        $sites = $query->get();
-        $operatingStations = Station::where('verification_status', 'Verified')->get();
-
-        $haversine = function ($lat1, $lon1, $lat2, $lon2) {
-            $r = 6371;
-            $dLat = deg2rad($lat2 - $lat1);
-            $dLon = deg2rad($lon2 - $lon1);
-            $a = sin($dLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLon / 2) ** 2;
-            return round($r * 2 * atan2(sqrt($a), sqrt(1 - $a)), 2);
-        };
-
-        return response()->json([
-            'type' => 'FeatureCollection',
-            'study_area' => 'Zagazig, Sharqia, Egypt',
-            'count' => $sites->count(),
-            'features' => $sites->map(function (GisCandidateSite $site) use ($operatingStations, $haversine) {
-                $nearest = null;
-                $minDist = null;
-
-                foreach ($operatingStations as $st) {
-                    if ($st->latitude && $st->longitude) {
-                        $d = $haversine($site->latitude, $site->longitude, $st->latitude, $st->longitude);
-                        if ($minDist === null || $d < $minDist) {
-                            $minDist = $d;
-                            $nearest = $st;
-                        }
-                    }
-                }
-
-                return [
-                    'type' => 'Feature',
-                    'geometry' => [
-                        'type' => 'Point',
-                        'coordinates' => [(float) $site->longitude, (float) $site->latitude],
-                    ],
-                    'properties' => [
-                        'site_id'                     => $site->site_id,
-                        'source_fid'                  => $site->source_fid,
-                        'site_name'                   => $site->site_name,
-                        'station_type'                => $site->station_type,
-                        'corridor'                    => $site->corridor,
-                        'ahp_suitability_score'       => $site->ahp_suitability_score,
-                        'solar_score'                 => $site->solar_irradiance,
-                        'land_score'                  => $site->land_score,
-                        'coverage_gap_rank'           => $site->coverage_gap_rank,
-                        'analysis_date'               => optional($site->analysis_date)->format('Y-m-d'),
-                        'nearest_station_name'        => $nearest->name ?? 'لا توجد محطة قريبة مسجلة',
-                        'nearest_station_type'        => $nearest->station_type ?? null,
-                        'nearest_station_distance_km' => $minDist,
-                        'nearest_station_coords'      => $nearest ? [(float) $nearest->longitude, (float) $nearest->latitude] : null,
-                    ],
-                ];
-            }),
-        ]);
-    });
+    Route::get('/investor/candidate-sites', [InvestorController::class, 'candidateSites']);
 
     // 3. Protected Routes
     Route::middleware('auth:sanctum')->group(function () {
 
-        // Driver: Bookings & Feedbacks
-        Route::middleware('role:Driver,System_Admin')->group(function () {
+        // Driver: Bookings & Feedbacks (drivers only; admins use /admin/bookings)
+        Route::middleware('role:Driver')->group(function () {
             Route::post('/bookings', [BookingController::class, 'store']);
             Route::get('/bookings/my', [BookingController::class, 'myBookings']);
             Route::patch('/bookings/{booking}/cancel', [BookingController::class, 'cancel']);

@@ -26,6 +26,7 @@ class StationController extends Controller
             'supports_booking' => ['nullable', 'boolean'],
             'available_only'   => ['nullable', 'boolean'],
             'search'           => ['nullable', 'string', 'max:100'],
+            'per_page'         => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
         $query = Station::query()
@@ -43,11 +44,12 @@ class StationController extends Controller
             $lng = (float) $validated['lng'];
             $radiusMeters = (float) (($validated['radius'] ?? 15) * 1000);
 
-            $pointSql = "ST_SetSRID(ST_MakePoint({$lng}, {$lat}), 4326)::geography";
+            // All user input is passed as bindings (no string interpolation into SQL)
+            $pointSql = 'ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography';
 
-            $query->selectRaw("ROUND((ST_Distance(location, {$pointSql}) / 1000)::numeric, 2) AS distance_km")
-                ->whereRaw("ST_DWithin(location, {$pointSql}, {$radiusMeters})")
-                ->orderByRaw("ST_Distance(location, {$pointSql}) ASC");
+            $query->selectRaw("ROUND((ST_Distance(location, {$pointSql}) / 1000)::numeric, 2) AS distance_km", [$lng, $lat])
+                ->whereRaw("ST_DWithin(location, {$pointSql}, ?)", [$lng, $lat, $radiusMeters])
+                ->orderByRaw("ST_Distance(location, {$pointSql}) ASC", [$lng, $lat]);
         } else {
             $query->latest();
         }
@@ -61,7 +63,7 @@ class StationController extends Controller
         }
 
         if (!empty($validated['search'])) {
-            $term = $validated['search'];
+            $term = addcslashes($validated['search'], '%_\\');
             $query->where(function ($q) use ($term) {
                 $q->where('name', 'ILIKE', "%{$term}%")
                     ->orWhere('address', 'ILIKE', "%{$term}%");
@@ -77,14 +79,7 @@ class StationController extends Controller
             $query->whereHas('chargerPumps', fn($q) => $q->where('availability_status', 'Available'));
         }
 
-        $stations = $query->get();
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Stations retrieved successfully.',
-            'count'   => $stations->count(),
-            'data'    => $stations,
-        ]);
+        return $this->listResponse($request, $query, 'Stations retrieved successfully.');
     }
 
     /**
@@ -176,12 +171,9 @@ class StationController extends Controller
                 'verification_status'  => $isAdmin ? 'Verified' : 'Pending',
             ]);
 
-            $lng = (float) $validated['longitude'];
-            $lat = (float) $validated['latitude'];
-
             DB::statement(
-                "UPDATE stations SET location = ST_GeogFromText('SRID=4326;POINT({$lng} {$lat})') WHERE station_id = ?",
-                [$station->station_id]
+                'UPDATE stations SET location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography WHERE station_id = ?',
+                [(float) $validated['longitude'], (float) $validated['latitude'], $station->station_id]
             );
 
             if (!empty($validated['units'])) {
@@ -251,14 +243,12 @@ class StationController extends Controller
             'queue_capacity'   => ['sometimes', 'integer', 'min:0'],
         ]);
 
-        $station->update($validated);
+        $station->update(collect($validated)->except(['latitude', 'longitude'])->all());
 
         if (isset($validated['latitude'], $validated['longitude'])) {
-            $lng = (float) $validated['longitude'];
-            $lat = (float) $validated['latitude'];
             DB::statement(
-                "UPDATE stations SET location = ST_GeogFromText('SRID=4326;POINT({$lng} {$lat})') WHERE station_id = ?",
-                [$station->station_id]
+                'UPDATE stations SET location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography WHERE station_id = ?',
+                [(float) $validated['longitude'], (float) $validated['latitude'], $station->station_id]
             );
         }
 
@@ -314,20 +304,16 @@ class StationController extends Controller
             'data'    => Station::withCoordinates()->where('station_id', $station->station_id)->first(),
         ]);
     }
+
     /**
      * Admin: List all stations regardless of status
      */
-    public function adminIndex(): JsonResponse
+    public function adminIndex(Request $request): JsonResponse
     {
-        $stations = Station::withCoordinates()
+        $query = Station::withCoordinates()
             ->with(['operator:user_id,full_name,email,phone', 'chargerPumps', 'services', 'latestQueueStatus'])
-            ->latest()
-            ->get();
+            ->latest();
 
-        return response()->json([
-            'success' => true,
-            'message' => 'All stations retrieved.',
-            'data'    => $stations,
-        ]);
+        return $this->listResponse($request, $query, 'All stations retrieved.');
     }
 }

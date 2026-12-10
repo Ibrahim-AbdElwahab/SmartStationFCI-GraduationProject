@@ -1,3 +1,4 @@
+@verbatim
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 
@@ -6,8 +7,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Smart Station API — Live Test Dashboard</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
+    <script src="/vendor/leaflet/leaflet.js"></script>
     <style>
         body {
             background-color: #050505;
@@ -249,9 +250,10 @@
         }
 
         async function quickLogin(email) {
-            const res = await apiFetch('/auth/login', {
+            // Passwordless demo login (server returns 404 unless DEMO_MODE=true)
+            const res = await apiFetch('/auth/demo-login', {
                 method: 'POST',
-                body: JSON.stringify({ email, password: 'password123' })
+                body: JSON.stringify({ email })
             });
 
             if (res.ok) {
@@ -496,3 +498,4 @@
 </body>
 
 </html>
+@endverbatim
