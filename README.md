@@ -11,7 +11,7 @@
 | المشكلة | حل Smart Station |
 |---|---|
 | السائق لا يعرف أقرب محطة متاحة ولا حجم الزحام فيها | بحث مكاني (PostGIS) بالمسافة والنوع والموصل + حالة الطابور اللحظية |
-| طوابير طويلة على محطات الغاز والشحن | حجز موعد (`scheduled_slot`) أو تذكرة طابور (`queue_token`) مع تقدير زمن الانتظار |
+| طوابير طويلة على محطات الغاز والشحن | **تذكرة طابور إلكترونية** (Electronic Queue Token) مع تقدير زمن الانتظار حسب عدد التذاكر والوحدات المتاحة |
 | المستثمر لا يعرف أين يبني محطة جديدة | مواقع مرشحة مرتبة بتحليل **AHP** (درجة ملاءمة الأرض + الإشعاع الشمسي → درجة نهائية من 5) |
 | لا توجد جهة تضمن صحة بيانات المحطات | توثيق المحطات بواسطة مدير النظام + تقييمات وشكاوى مع ردود المشغّلين |
 
@@ -19,7 +19,7 @@
 
 | الدور | الصلاحيات |
 |---|---|
-| **Driver** (سائق) | بحث المحطات، حجز/إلغاء، تقييم وشكاوى |
+| **Driver** (سائق) | بحث المحطات، أخذ/إلغاء تذكرة طابور، تقييم وشكاوى |
 | **Station_Operator** (مشغّل) | تسجيل محطات ووحدات وخدمات، تحديث الطابور، متابعة الحجوزات (check-in)، الرد على الشكاوى |
 | **Investor** (مستثمر) | المواقع المرشحة وتحليلات السوق |
 | **System_Admin** (مدير) | توثيق المحطات، إدارة المستخدمين، استيراد بيانات GIS، متابعة كل الحجوزات |
@@ -35,16 +35,21 @@ Laravel 12 (PHP 8.2+) · Laravel Sanctum (Bearer tokens) · PostgreSQL 16 + **Po
 └────────────┘                 └──────────┬───────────┘                   └──────────────┘
                                           │ schedule:run (every minute)
                                           ▼
-                                bookings:expire  →  releases unused queue slots
+                                bookings:expire  →  expires unused queue tokens
 ```
 
-مخطط قاعدة البيانات: [`docs/ERD.md`](docs/ERD.md) · توثيق الـ API: [`docs/API.md`](docs/API.md) · منهجية الـ GIS: [`docs/GIS_METHODOLOGY.md`](docs/GIS_METHODOLOGY.md)
+مخطط قاعدة البيانات: [`docs/ERD.md`](docs/ERD.md) · المعمارية: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · الـ API: [`docs/API.md`](docs/API.md) · الـ GIS: [`docs/GIS_METHODOLOGY.md`](docs/GIS_METHODOLOGY.md) · النشر: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) · الاختبارات: [`docs/TESTING_REPORT.md`](docs/TESTING_REPORT.md)
 
 ## 🚀 التشغيل السريع (Docker — أمر واحد)
 
 ```bash
 git clone https://github.com/Ibrahim-AbdElwahab/SmartStationFCI-GraduationProject.git
 cd SmartStationFCI-GraduationProject
+
+# عرض/ديمو (debug + أزرار الدخول السريع):
+docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build
+
+# تشغيل عادي (debug مغلق + demo مغلق):
 docker compose up --build
 ```
 
@@ -85,7 +90,8 @@ php artisan schedule:work         # (نافذة ثانية) تنفيذ bookings:
 ```bash
 php artisan gis:import-candidates                       # 11 موقعًا مرشحًا للزقازيق (AHP) + الترتيب
 php artisan gis:import stations database/data/stations.geojson   # محطات قائمة + وحدات + خدمات + طابور
-php artisan bookings:expire                             # إنهاء الحجوزات المنتهية يدويًا
+php artisan bookings:expire                             # إنهاء التذاكر المنتهية يدويًا
+php artisan gis:ahp                                     # أوزان AHP + نسبة الاتساق CR + تحليل الحساسية
 ```
 
 الأوامر **idempotent** (تشغيلها مرتين لا يكرر البيانات).
@@ -99,11 +105,13 @@ php artisan test
 
 > ⚠️ الاختبارات تستخدم `RefreshDatabase` وتمسح قاعدة `smartstation_test` — لا تشغّلها على قاعدة بياناتك الحقيقية.
 
-تغطي: دورة العمل الكاملة للأدوار الأربعة، قواعد الحجز (طابور ممتلئ، تعارض المواعيد، حجز مكرر، توثيق المحطة)،
-الأمان (صلاحيات، حسابات موقوفة، SQL wildcards، demo-login)، استيراد GIS، المسافات (Haversine)، وتصنيف الطابور.
+تغطي: دورة العمل الكاملة للأدوار الأربعة، قواعد التذاكر (طابور ممتلئ، تذكرة مكررة، توثيق المحطة، تقدير الانتظار، انتهاء الصلاحية)،
+الأمان (صلاحيات، حسابات موقوفة، إخفاء المحطات غير الموثقة، SQL wildcards، demo-login)، البحث المكاني والإحداثيات الخاطئة،
+استيراد GIS، حاسبة AHP، المسافات (Haversine)، وتصنيف الطابور. النتائج الفعلية في [`docs/TESTING_REPORT.md`](docs/TESTING_REPORT.md).
 
 ## 🔐 ملاحظات أمنية
 
+- المحطات غير الموثقة (Pending/Rejected) لا تظهر في أي endpoint عام.
 - Rate limiting على `login` (10/د) و`register` (5/د).
 - التوكنات تنتهي بعد `SANCTUM_TOKEN_EXPIRATION` دقيقة (افتراضي 7 أيام).
 - كل مدخلات SQL المكانية عبر bindings، والحجز داخل transaction مع `lockForUpdate`.
@@ -114,9 +122,10 @@ php artisan test
 
 ```
 app/Http/Controllers/Api/V1   Auth · Station · StationOperation · Booking · Feedback · GisSite · Investor
-app/Services/QueueService.php  حساب زمن/فئة الطابور
+app/Services/QueueService.php  تقدير زمن الانتظار وفئة الطابور
 app/Support/Geo.php            Haversine
-app/Console/Commands           gis:import · gis:import-candidates · bookings:expire
+app/Support/Ahp.php            أوزان AHP + CR + حساسية
+app/Console/Commands           gis:import · gis:import-candidates · gis:ahp · bookings:expire
 database/migrations · seeders · data/*.geojson
 resources/views/app.blade.php  الواجهة (Vue 3) — المكتبات محلية في public/vendor
 tests/                         Feature + Unit

@@ -478,10 +478,7 @@
                                 </div>
                                 <div>
                                     <label class="block text-xs font-bold text-slate-700 mb-1">نوع الحجز</label>
-                                    <select v-model="bookingForm.booking_mode" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5">
-                                        <option value="queue_token">حجز دور فوري (Queue Token)</option>
-                                        <option value="scheduled_slot">حجز موعد محدد</option>
-                                    </select>
+                                    <div class="w-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold rounded-xl px-4 py-2.5 text-sm">تذكرة دور فورية (Queue Token)</div>
                                 </div>
                             </div>
                         </div>

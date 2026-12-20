@@ -1,0 +1,8 @@
+# Presentation / local demo: debug + passwordless demo login + /demo playground.
+services:
+  app:
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+      DEMO_MODE: "true"
+      CORS_ALLOWED_ORIGINS: "*"

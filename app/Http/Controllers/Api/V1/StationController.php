@@ -18,15 +18,15 @@ class StationController extends Controller
     public function index(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'lat'              => ['nullable', 'numeric', 'between:-90,90', 'required_with:lng'],
-            'lng'              => ['nullable', 'numeric', 'between:-180,180', 'required_with:lat'],
-            'radius'           => ['nullable', 'numeric', 'min:0.5', 'max:200'], // in km
-            'type'             => ['nullable', 'in:EV,CNG,Hybrid'],
-            'connector'        => ['nullable', 'string', 'max:50'],
+            'lat' => ['nullable', 'numeric', 'between:-90,90', 'required_with:lng'],
+            'lng' => ['nullable', 'numeric', 'between:-180,180', 'required_with:lat'],
+            'radius' => ['nullable', 'numeric', 'min:0.5', 'max:200'], // in km
+            'type' => ['nullable', 'in:EV,CNG,Hybrid'],
+            'connector' => ['nullable', 'string', 'max:50'],
             'supports_booking' => ['nullable', 'boolean'],
-            'available_only'   => ['nullable', 'boolean'],
-            'search'           => ['nullable', 'string', 'max:100'],
-            'per_page'         => ['nullable', 'integer', 'min:1', 'max:100'],
+            'available_only' => ['nullable', 'boolean'],
+            'search' => ['nullable', 'string', 'max:100'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
         $query = Station::query()
@@ -34,7 +34,7 @@ class StationController extends Controller
             ->where('verification_status', 'Verified')
             ->with([
                 'chargerPumps',
-                'services' => fn($q) => $q->where('is_available', true),
+                'services' => fn ($q) => $q->where('is_available', true),
                 'latestQueueStatus',
             ]);
 
@@ -54,7 +54,7 @@ class StationController extends Controller
             $query->latest();
         }
 
-        if (!empty($validated['type'])) {
+        if (! empty($validated['type'])) {
             $query->where('station_type', $validated['type']);
         }
 
@@ -62,7 +62,7 @@ class StationController extends Controller
             $query->where('supports_booking', (bool) $validated['supports_booking']);
         }
 
-        if (!empty($validated['search'])) {
+        if (! empty($validated['search'])) {
             $term = addcslashes($validated['search'], '%_\\');
             $query->where(function ($q) use ($term) {
                 $q->where('name', 'ILIKE', "%{$term}%")
@@ -70,13 +70,13 @@ class StationController extends Controller
             });
         }
 
-        if (!empty($validated['connector'])) {
+        if (! empty($validated['connector'])) {
             $connector = $validated['connector'];
-            $query->whereHas('chargerPumps', fn($q) => $q->where('connector_or_nozzle_type', $connector));
+            $query->whereHas('chargerPumps', fn ($q) => $q->where('connector_or_nozzle_type', $connector));
         }
 
-        if (!empty($validated['available_only'])) {
-            $query->whereHas('chargerPumps', fn($q) => $q->where('availability_status', 'Available'));
+        if (! empty($validated['available_only'])) {
+            $query->whereHas('chargerPumps', fn ($q) => $q->where('availability_status', 'Available'));
         }
 
         return $this->listResponse($request, $query, 'Stations retrieved successfully.');
@@ -93,12 +93,13 @@ class StationController extends Controller
                 'chargerPumps',
                 'services',
                 'latestQueueStatus',
-                'feedbacks' => fn($q) => $q->with('user:user_id,full_name')->latest()->limit(10),
+                'feedbacks' => fn ($q) => $q->with('user:user_id,full_name')->latest()->limit(10),
             ])
             ->where('station_id', $stationId)
+            ->where('verification_status', 'Verified') // public endpoint: never expose Pending/Rejected stations
             ->first();
 
-        if (!$station) {
+        if (! $station) {
             return response()->json([
                 'success' => false,
                 'message' => 'Station not found.',
@@ -108,7 +109,7 @@ class StationController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Station details retrieved.',
-            'data'    => $station,
+            'data' => $station,
         ]);
     }
 
@@ -126,7 +127,7 @@ class StationController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Operator stations retrieved.',
-            'data'    => $stations,
+            'data' => $stations,
         ]);
     }
 
@@ -136,22 +137,22 @@ class StationController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'name'                     => ['required', 'string', 'max:150'],
-            'station_type'             => ['required', 'in:EV,CNG,Hybrid'],
-            'address'                  => ['required', 'string'],
-            'latitude'                 => ['required', 'numeric', 'between:-90,90'],
-            'longitude'                => ['required', 'numeric', 'between:-180,180'],
-            'opening_hours'            => ['nullable', 'array'],
-            'supports_booking'         => ['boolean'],
-            'queue_capacity'           => ['integer', 'min:0'],
-            'candidate_site_id'        => ['nullable', 'uuid', 'exists:gis_candidate_sites,site_id'],
-            'units'                    => ['nullable', 'array'],
-            'units.*.unit_category'    => ['required_with:units', 'in:EV_Charger,CNG_Pump'],
+            'name' => ['required', 'string', 'max:150'],
+            'station_type' => ['required', 'in:EV,CNG,Hybrid'],
+            'address' => ['required', 'string'],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'opening_hours' => ['nullable', 'array'],
+            'supports_booking' => ['boolean'],
+            'queue_capacity' => ['integer', 'min:0'],
+            'candidate_site_id' => ['nullable', 'uuid', 'exists:gis_candidate_sites,site_id'],
+            'units' => ['nullable', 'array'],
+            'units.*.unit_category' => ['required_with:units', 'in:EV_Charger,CNG_Pump'],
             'units.*.connector_or_nozzle_type' => ['required_with:units', 'string', 'max:50'],
             'units.*.power_kw_or_pressure_bar' => ['nullable', 'numeric', 'min:0'],
-            'services'                 => ['nullable', 'array'],
-            'services.*.service_type'  => ['required_with:services', 'string', 'max:50'],
-            'services.*.details'       => ['nullable', 'string'],
+            'services' => ['nullable', 'array'],
+            'services.*.service_type' => ['required_with:services', 'string', 'max:50'],
+            'services.*.details' => ['nullable', 'string'],
         ]);
 
         $user = $request->user();
@@ -159,16 +160,16 @@ class StationController extends Controller
 
         $station = DB::transaction(function () use ($validated, $user, $isAdmin) {
             $station = Station::create([
-                'operator_id'          => $user->user_id,
+                'operator_id' => $user->user_id,
                 'verified_by_admin_id' => $isAdmin ? $user->user_id : null,
-                'candidate_site_id'    => $validated['candidate_site_id'] ?? null,
-                'name'                 => $validated['name'],
-                'station_type'         => $validated['station_type'],
-                'address'              => $validated['address'],
-                'opening_hours'        => $validated['opening_hours'] ?? ['daily' => '24/7'],
-                'supports_booking'     => $validated['supports_booking'] ?? false,
-                'queue_capacity'       => $validated['queue_capacity'] ?? 0,
-                'verification_status'  => $isAdmin ? 'Verified' : 'Pending',
+                'candidate_site_id' => $validated['candidate_site_id'] ?? null,
+                'name' => $validated['name'],
+                'station_type' => $validated['station_type'],
+                'address' => $validated['address'],
+                'opening_hours' => $validated['opening_hours'] ?? ['daily' => '24/7'],
+                'supports_booking' => $validated['supports_booking'] ?? false,
+                'queue_capacity' => $validated['queue_capacity'] ?? 0,
+                'verification_status' => $isAdmin ? 'Verified' : 'Pending',
             ]);
 
             DB::statement(
@@ -176,24 +177,24 @@ class StationController extends Controller
                 [(float) $validated['longitude'], (float) $validated['latitude'], $station->station_id]
             );
 
-            if (!empty($validated['units'])) {
+            if (! empty($validated['units'])) {
                 foreach ($validated['units'] as $unit) {
                     ChargerPump::create([
-                        'station_id'               => $station->station_id,
-                        'unit_category'            => $unit['unit_category'],
+                        'station_id' => $station->station_id,
+                        'unit_category' => $unit['unit_category'],
                         'connector_or_nozzle_type' => $unit['connector_or_nozzle_type'],
                         'power_kw_or_pressure_bar' => $unit['power_kw_or_pressure_bar'] ?? null,
-                        'availability_status'      => 'Available',
+                        'availability_status' => 'Available',
                     ]);
                 }
             }
 
-            if (!empty($validated['services'])) {
+            if (! empty($validated['services'])) {
                 foreach ($validated['services'] as $service) {
                     StationService::create([
-                        'station_id'   => $station->station_id,
+                        'station_id' => $station->station_id,
                         'service_type' => $service['service_type'],
-                        'details'      => $service['details'] ?? null,
+                        'details' => $service['details'] ?? null,
                         'is_available' => true,
                     ]);
                 }
@@ -212,7 +213,7 @@ class StationController extends Controller
             'message' => $isAdmin
                 ? 'Station created and verified.'
                 : 'Station submitted and awaiting admin verification.',
-            'data'    => $freshStation,
+            'data' => $freshStation,
         ], 201);
     }
 
@@ -223,7 +224,7 @@ class StationController extends Controller
     {
         $station = Station::where('station_id', $stationId)->first();
 
-        if (!$station) {
+        if (! $station) {
             return response()->json(['success' => false, 'message' => 'Station not found.'], 404);
         }
 
@@ -233,14 +234,14 @@ class StationController extends Controller
         }
 
         $validated = $request->validate([
-            'name'             => ['sometimes', 'string', 'max:150'],
-            'station_type'     => ['sometimes', 'in:EV,CNG,Hybrid'],
-            'address'          => ['sometimes', 'string'],
-            'latitude'         => ['sometimes', 'numeric', 'between:-90,90', 'required_with:longitude'],
-            'longitude'        => ['sometimes', 'numeric', 'between:-180,180', 'required_with:latitude'],
-            'opening_hours'    => ['nullable', 'array'],
+            'name' => ['sometimes', 'string', 'max:150'],
+            'station_type' => ['sometimes', 'in:EV,CNG,Hybrid'],
+            'address' => ['sometimes', 'string'],
+            'latitude' => ['sometimes', 'numeric', 'between:-90,90', 'required_with:longitude'],
+            'longitude' => ['sometimes', 'numeric', 'between:-180,180', 'required_with:latitude'],
+            'opening_hours' => ['nullable', 'array'],
             'supports_booking' => ['sometimes', 'boolean'],
-            'queue_capacity'   => ['sometimes', 'integer', 'min:0'],
+            'queue_capacity' => ['sometimes', 'integer', 'min:0'],
         ]);
 
         $station->update(collect($validated)->except(['latitude', 'longitude'])->all());
@@ -255,7 +256,7 @@ class StationController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Station updated successfully.',
-            'data'    => Station::withCoordinates()->where('station_id', $station->station_id)->first(),
+            'data' => Station::withCoordinates()->where('station_id', $station->station_id)->first(),
         ]);
     }
 
@@ -273,8 +274,8 @@ class StationController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Pending stations retrieved.',
-            'count'   => $stations->count(),
-            'data'    => $stations,
+            'count' => $stations->count(),
+            'data' => $stations,
         ]);
     }
 
@@ -289,19 +290,19 @@ class StationController extends Controller
 
         $station = Station::where('station_id', $stationId)->first();
 
-        if (!$station) {
+        if (! $station) {
             return response()->json(['success' => false, 'message' => 'Station not found.'], 404);
         }
 
         $station->update([
-            'verification_status'  => $validated['verification_status'],
+            'verification_status' => $validated['verification_status'],
             'verified_by_admin_id' => $request->user()->user_id,
         ]);
 
         return response()->json([
             'success' => true,
             'message' => "Station status updated to {$validated['verification_status']}.",
-            'data'    => Station::withCoordinates()->where('station_id', $station->station_id)->first(),
+            'data' => Station::withCoordinates()->where('station_id', $station->station_id)->first(),
         ]);
     }
 

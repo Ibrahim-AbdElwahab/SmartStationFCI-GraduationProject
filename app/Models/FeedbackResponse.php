@@ -10,8 +10,11 @@ class FeedbackResponse extends Model
     use HasUuids;
 
     protected $primaryKey = 'response_id';
+
     public $incrementing = false;
+
     protected $keyType = 'string';
+
     public $timestamps = false;
 
     protected $fillable = [

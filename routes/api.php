@@ -10,7 +10,7 @@ use App\Http\Controllers\Api\V1\StationOperationController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
-    Route::get('/ping', fn() => response()->json(['success' => true, 'message' => 'Smart Station API v1 is running']));
+    Route::get('/ping', fn () => response()->json(['success' => true, 'message' => 'Smart Station API v1 is running']));
 
     // 1. Authentication
     Route::prefix('auth')->group(function () {

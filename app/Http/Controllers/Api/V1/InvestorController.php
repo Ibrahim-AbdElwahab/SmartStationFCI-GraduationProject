@@ -37,13 +37,13 @@ class InvestorController extends Controller
         $operatingStations = Station::withCoordinates()
             ->where('verification_status', 'Verified')
             ->get()
-            ->filter(fn($st) => $st->latitude !== null && $st->longitude !== null);
+            ->filter(fn ($st) => $st->latitude !== null && $st->longitude !== null);
 
         return response()->json([
-            'type'       => 'FeatureCollection',
+            'type' => 'FeatureCollection',
             'study_area' => config('smartstation.study_area'),
-            'count'      => $sites->count(),
-            'features'   => $sites->map(function (GisCandidateSite $site) use ($operatingStations) {
+            'count' => $sites->count(),
+            'features' => $sites->map(function (GisCandidateSite $site) use ($operatingStations) {
                 $nearest = null;
                 $minDist = null;
 
@@ -62,26 +62,26 @@ class InvestorController extends Controller
                 }
 
                 return [
-                    'type'     => 'Feature',
+                    'type' => 'Feature',
                     'geometry' => [
-                        'type'        => 'Point',
+                        'type' => 'Point',
                         'coordinates' => [(float) $site->longitude, (float) $site->latitude],
                     ],
                     'properties' => [
-                        'site_id'                     => $site->site_id,
-                        'source_fid'                  => $site->source_fid,
-                        'site_name'                   => $site->site_name,
-                        'station_type'                => $site->station_type,
-                        'corridor'                    => $site->corridor,
-                        'ahp_suitability_score'       => $site->ahp_suitability_score,
-                        'solar_score'                 => $site->solar_irradiance,
-                        'land_score'                  => $site->land_score,
-                        'coverage_gap_rank'           => $site->coverage_gap_rank,
-                        'analysis_date'               => optional($site->analysis_date)->format('Y-m-d'),
-                        'nearest_station_name'        => $nearest->name ?? 'لا توجد محطة قريبة مسجلة',
-                        'nearest_station_type'        => $nearest->station_type ?? null,
+                        'site_id' => $site->site_id,
+                        'source_fid' => $site->source_fid,
+                        'site_name' => $site->site_name,
+                        'station_type' => $site->station_type,
+                        'corridor' => $site->corridor,
+                        'ahp_suitability_score' => $site->ahp_suitability_score,
+                        'solar_score' => $site->solar_irradiance,
+                        'land_score' => $site->land_score,
+                        'coverage_gap_rank' => $site->coverage_gap_rank,
+                        'analysis_date' => optional($site->analysis_date)->format('Y-m-d'),
+                        'nearest_station_name' => $nearest->name ?? 'لا توجد محطة قريبة مسجلة',
+                        'nearest_station_type' => $nearest->station_type ?? null,
                         'nearest_station_distance_km' => $minDist,
-                        'nearest_station_coords'      => $nearest ? [(float) $nearest->longitude, (float) $nearest->latitude] : null,
+                        'nearest_station_coords' => $nearest ? [(float) $nearest->longitude, (float) $nearest->latitude] : null,
                     ],
                 ];
             })->values(),

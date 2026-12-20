@@ -10,9 +10,15 @@ class QueueStatus extends Model
     use HasUuids;
 
     protected $primaryKey = 'queue_status_id';
+
     public $incrementing = false;
+
     protected $keyType = 'string';
+
     public $timestamps = false;
+
+    // Keep microseconds when saving (default format drops them, which made same-second updates tie).
+    protected $dateFormat = 'Y-m-d H:i:s.uP';
 
     protected $fillable = [
         'station_id',

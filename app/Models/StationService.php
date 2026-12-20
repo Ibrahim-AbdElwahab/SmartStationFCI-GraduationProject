@@ -10,7 +10,9 @@ class StationService extends Model
     use HasUuids;
 
     protected $primaryKey = 'service_id';
+
     public $incrementing = false;
+
     protected $keyType = 'string';
 
     protected $fillable = [

@@ -11,7 +11,9 @@ class Station extends Model
     use HasUuids;
 
     protected $primaryKey = 'station_id';
+
     public $incrementing = false;
+
     protected $keyType = 'string';
 
     protected $fillable = [

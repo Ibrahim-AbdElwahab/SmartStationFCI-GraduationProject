@@ -18,10 +18,10 @@ class GisSiteController extends Controller
     public function index(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'study_area'   => ['nullable', 'string', 'max:150'],
+            'study_area' => ['nullable', 'string', 'max:150'],
             'station_type' => ['nullable', 'in:EV,CNG,Hybrid'],
-            'min_score'    => ['nullable', 'numeric', 'between:0,5'],
-            'per_page'     => ['nullable', 'integer', 'min:1', 'max:100'],
+            'min_score' => ['nullable', 'numeric', 'between:0,5'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
         $query = GisCandidateSite::query()
@@ -30,11 +30,11 @@ class GisSiteController extends Controller
             ->orderByRaw('coverage_gap_rank ASC NULLS LAST')
             ->orderByDesc('ahp_suitability_score');
 
-        if (!empty($validated['study_area'])) {
+        if (! empty($validated['study_area'])) {
             $query->where('study_area', 'ILIKE', "%{$validated['study_area']}%");
         }
 
-        if (!empty($validated['station_type'])) {
+        if (! empty($validated['station_type'])) {
             $query->where('recommended_station_type', $validated['station_type']);
         }
 
@@ -51,34 +51,34 @@ class GisSiteController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'site_name'                => ['required', 'string', 'max:150'],
-            'study_area'               => ['sometimes', 'string', 'max:150'],
+            'site_name' => ['required', 'string', 'max:150'],
+            'study_area' => ['sometimes', 'string', 'max:150'],
             'recommended_station_type' => ['sometimes', 'in:EV,CNG,Hybrid'],
-            'latitude'                 => ['required', 'numeric', 'between:-90,90'],
-            'longitude'                => ['required', 'numeric', 'between:-180,180'],
-            'ahp_suitability_score'    => ['required', 'numeric', 'between:0,5'],
-            'solar_irradiance'         => ['nullable', 'numeric', 'min:0'],
-            'coverage_gap_rank'        => ['nullable', 'integer', 'min:1'],
-            'analysis_date'            => ['required', 'date'],
-            'corridor'                 => ['nullable', 'string', 'max:150'],
-            'land_score'               => ['nullable', 'numeric', 'between:0,5'],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'ahp_suitability_score' => ['required', 'numeric', 'between:0,5'],
+            'solar_irradiance' => ['nullable', 'numeric', 'min:0'],
+            'coverage_gap_rank' => ['nullable', 'integer', 'min:1'],
+            'analysis_date' => ['required', 'date'],
+            'corridor' => ['nullable', 'string', 'max:150'],
+            'land_score' => ['nullable', 'numeric', 'between:0,5'],
         ]);
 
         $type = $validated['recommended_station_type'] ?? 'EV';
 
         $site = GisCandidateSite::create([
-            'site_name'                => $validated['site_name'],
-            'study_area'               => $validated['study_area'] ?? config('smartstation.study_area'),
+            'site_name' => $validated['site_name'],
+            'study_area' => $validated['study_area'] ?? config('smartstation.study_area'),
             'recommended_station_type' => $type,
-            'station_type'             => $type,
-            'corridor'                 => $validated['corridor'] ?? null,
-            'land_score'               => $validated['land_score'] ?? null,
-            'latitude'                 => $validated['latitude'],
-            'longitude'                => $validated['longitude'],
-            'ahp_suitability_score'    => $validated['ahp_suitability_score'],
-            'solar_irradiance'         => $validated['solar_irradiance'] ?? null,
-            'coverage_gap_rank'        => $validated['coverage_gap_rank'] ?? null,
-            'analysis_date'            => $validated['analysis_date'],
+            'station_type' => $type,
+            'corridor' => $validated['corridor'] ?? null,
+            'land_score' => $validated['land_score'] ?? null,
+            'latitude' => $validated['latitude'],
+            'longitude' => $validated['longitude'],
+            'ahp_suitability_score' => $validated['ahp_suitability_score'],
+            'solar_irradiance' => $validated['solar_irradiance'] ?? null,
+            'coverage_gap_rank' => $validated['coverage_gap_rank'] ?? null,
+            'analysis_date' => $validated['analysis_date'],
         ]);
 
         DB::statement(
@@ -93,7 +93,7 @@ class GisSiteController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'GIS candidate site added successfully.',
-            'data'    => $freshSite,
+            'data' => $freshSite,
         ], 201);
     }
 
@@ -107,22 +107,22 @@ class GisSiteController extends Controller
         $summary = [
             'stations' => [
                 'total_verified' => (clone $verifiedStations)->count(),
-                'ev_only'        => (clone $verifiedStations)->where('station_type', 'EV')->count(),
-                'cng_only'       => (clone $verifiedStations)->where('station_type', 'CNG')->count(),
-                'hybrid'         => (clone $verifiedStations)->where('station_type', 'Hybrid')->count(),
+                'ev_only' => (clone $verifiedStations)->where('station_type', 'EV')->count(),
+                'cng_only' => (clone $verifiedStations)->where('station_type', 'CNG')->count(),
+                'hybrid' => (clone $verifiedStations)->where('station_type', 'Hybrid')->count(),
                 'pending_review' => Station::where('verification_status', 'Pending')->count(),
             ],
             'gis_opportunities' => [
                 'total_candidate_sites' => GisCandidateSite::count(),
-                'ev_recommendations'    => GisCandidateSite::where('recommended_station_type', 'EV')->count(),
-                'cng_recommendations'   => GisCandidateSite::where('recommended_station_type', 'CNG')->count(),
+                'ev_recommendations' => GisCandidateSite::where('recommended_station_type', 'EV')->count(),
+                'cng_recommendations' => GisCandidateSite::where('recommended_station_type', 'CNG')->count(),
                 'hybrid_recommendations' => GisCandidateSite::where('recommended_station_type', 'Hybrid')->count(),
-                'unoccupied_sites'      => GisCandidateSite::doesntHave('stations')->count(),
-                'avg_ahp_score'         => round((float) GisCandidateSite::avg('ahp_suitability_score'), 3),
-                'avg_solar_irradiance'  => round((float) GisCandidateSite::avg('solar_irradiance'), 2),
+                'unoccupied_sites' => GisCandidateSite::doesntHave('stations')->count(),
+                'avg_ahp_score' => round((float) GisCandidateSite::avg('ahp_suitability_score'), 3),
+                'avg_solar_irradiance' => round((float) GisCandidateSite::avg('solar_irradiance'), 2),
             ],
             'demand_metrics' => [
-                'total_bookings'     => BookingToken::count(),
+                'total_bookings' => BookingToken::count(),
                 'confirmed_bookings' => BookingToken::whereIn('status', ['Confirmed', 'Checked_In'])->count(),
             ],
         ];
@@ -130,7 +130,7 @@ class GisSiteController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Market & GIS analytics summary retrieved.',
-            'data'    => $summary,
+            'data' => $summary,
         ]);
     }
 }

@@ -21,13 +21,13 @@ abstract class Controller
             return response()->json(array_merge([
                 'success' => true,
                 'message' => $message,
-                'count'   => $page->total(),
-                'data'    => $page->items(),
-                'meta'    => [
+                'count' => $page->total(),
+                'data' => $page->items(),
+                'meta' => [
                     'current_page' => $page->currentPage(),
-                    'last_page'    => $page->lastPage(),
-                    'per_page'     => $page->perPage(),
-                    'total'        => $page->total(),
+                    'last_page' => $page->lastPage(),
+                    'per_page' => $page->perPage(),
+                    'total' => $page->total(),
                 ],
             ], $extra));
         }
@@ -37,8 +37,8 @@ abstract class Controller
         return response()->json(array_merge([
             'success' => true,
             'message' => $message,
-            'count'   => $items->count(),
-            'data'    => $items,
+            'count' => $items->count(),
+            'data' => $items,
         ], $extra));
     }
 }

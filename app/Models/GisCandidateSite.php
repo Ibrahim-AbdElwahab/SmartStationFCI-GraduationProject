@@ -11,8 +11,11 @@ class GisCandidateSite extends Model
     use HasUuids;
 
     protected $table = 'gis_candidate_sites';
+
     protected $primaryKey = 'site_id';
+
     public $incrementing = false;
+
     protected $keyType = 'string';
 
     protected $fillable = [

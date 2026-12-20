@@ -14,18 +14,18 @@ class AuthController extends Controller
     {
         $validated = $request->validate([
             'full_name' => ['required', 'string', 'max:150'],
-            'email'     => ['required', 'email', 'max:255', 'unique:users,email'],
-            'phone'     => ['nullable', 'string', 'max:20'],
-            'password'  => ['required', 'string', 'min:8'],
-            'role'      => ['required', 'in:Driver,Station_Operator'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'phone' => ['nullable', 'string', 'max:20'],
+            'password' => ['required', 'string', 'min:8'],
+            'role' => ['required', 'in:Driver,Station_Operator'],
         ]);
 
         $user = User::create([
-            'full_name'      => $validated['full_name'],
-            'email'          => $validated['email'],
-            'phone'          => $validated['phone'] ?? null,
-            'password'       => Hash::make($validated['password']),
-            'role'           => $validated['role'],
+            'full_name' => $validated['full_name'],
+            'email' => $validated['email'],
+            'phone' => $validated['phone'] ?? null,
+            'password' => Hash::make($validated['password']),
+            'role' => $validated['role'],
             'account_status' => 'Active',
         ]);
 
@@ -34,9 +34,9 @@ class AuthController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Account registered successfully.',
-            'data'    => [
-                'user'       => $user,
-                'token'      => $token,
+            'data' => [
+                'user' => $user,
+                'token' => $token,
                 'token_type' => 'Bearer',
             ],
         ], 201);
@@ -45,13 +45,13 @@ class AuthController extends Controller
     public function login(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'email'    => ['required', 'email'],
+            'email' => ['required', 'email'],
             'password' => ['required', 'string'],
         ]);
 
         $user = User::where('email', $validated['email'])->first();
 
-        if (!$user || !Hash::check($validated['password'], $user->password)) {
+        if (! $user || ! Hash::check($validated['password'], $user->password)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Invalid email or password.',
@@ -70,9 +70,9 @@ class AuthController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Login successful.',
-            'data'    => [
-                'user'       => $user,
-                'token'      => $token,
+            'data' => [
+                'user' => $user,
+                'token' => $token,
                 'token_type' => 'Bearer',
             ],
         ]);
@@ -91,16 +91,16 @@ class AuthController extends Controller
         ]);
 
         $user = User::where('email', $validated['email'])->where('account_status', 'Active')->first();
-        if (!$user) {
+        if (! $user) {
             return response()->json(['success' => false, 'message' => 'Demo account not found.'], 404);
         }
 
         return response()->json([
             'success' => true,
             'message' => 'Demo login successful.',
-            'data'    => [
-                'user'       => $user,
-                'token'      => $user->createToken('smart_station_demo_token')->plainTextToken,
+            'data' => [
+                'user' => $user,
+                'token' => $user->createToken('smart_station_demo_token')->plainTextToken,
                 'token_type' => 'Bearer',
             ],
         ]);
@@ -111,7 +111,7 @@ class AuthController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Authenticated user profile retrieved.',
-            'data'    => $request->user(),
+            'data' => $request->user(),
         ]);
     }
 
@@ -143,7 +143,7 @@ class AuthController extends Controller
         ]);
 
         $user = User::where('user_id', $userId)->first();
-        if (!$user) {
+        if (! $user) {
             return response()->json(['success' => false, 'message' => 'User not found.'], 404);
         }
 
@@ -156,7 +156,7 @@ class AuthController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'User account status updated.',
-            'data'    => $user,
+            'data' => $user,
         ]);
     }
 }

@@ -24,10 +24,10 @@ class SmartStationApiTest extends TestCase
         // 1. Auth: Register
         $this->postJson('/api/v1/auth/register', [
             'full_name' => 'New Driver Test',
-            'email'     => 'newdriver@smartstation.eg',
-            'phone'     => '01099999999',
-            'password'  => 'password123',
-            'role'      => 'Driver',
+            'email' => 'newdriver@smartstation.eg',
+            'phone' => '01099999999',
+            'password' => 'password123',
+            'role' => 'Driver',
         ])->assertStatus(201)->assertJsonPath('success', true);
 
         $driver = User::where('email', 'driver@smartstation.eg')->first();
@@ -45,14 +45,14 @@ class SmartStationApiTest extends TestCase
 
         // 3. Operator creates a station (Pending) and the admin verifies it
         $createStationRes = $this->actingAs($operator)->postJson('/api/v1/stations', [
-            'name'             => 'Zagazig East Hub',
-            'station_type'     => 'EV',
-            'address'          => 'East Axis, Zagazig',
-            'latitude'         => 30.5950,
-            'longitude'        => 31.5200,
+            'name' => 'Zagazig East Hub',
+            'station_type' => 'EV',
+            'address' => 'East Axis, Zagazig',
+            'latitude' => 30.5950,
+            'longitude' => 31.5200,
             'supports_booking' => true,
-            'queue_capacity'   => 4,
-            'units'            => [
+            'queue_capacity' => 4,
+            'units' => [
                 ['unit_category' => 'EV_Charger', 'connector_or_nozzle_type' => 'Type2', 'power_kw_or_pressure_bar' => 50],
             ],
         ]);
@@ -71,13 +71,13 @@ class SmartStationApiTest extends TestCase
         // 4. Operator reports live queue status
         $this->actingAs($operator)
             ->postJson("/api/v1/stations/{$verifiedStationId}/queue-status", [
-                'queue_category'      => 'Medium',
+                'queue_category' => 'Medium',
                 'estimated_wait_mins' => 10,
             ])->assertStatus(201);
 
         // 5. Driver books, operator checks the driver in
         $bookingRes = $this->actingAs($driver)->postJson('/api/v1/bookings', [
-            'station_id'   => $verifiedStationId,
+            'station_id' => $verifiedStationId,
             'booking_mode' => 'queue_token',
         ]);
         $bookingRes->assertStatus(201)->assertJsonPath('data.status', 'Confirmed');
@@ -90,15 +90,15 @@ class SmartStationApiTest extends TestCase
 
         // 6. Driver leaves feedback, operator answers
         $feedbackRes = $this->actingAs($driver)->postJson('/api/v1/feedbacks', [
-            'station_id'   => $verifiedStationId,
-            'category'     => 'Rating',
-            'rating'       => 5,
+            'station_id' => $verifiedStationId,
+            'category' => 'Rating',
+            'rating' => 5,
             'comment_text' => 'Fast and reliable charging.',
         ]);
         $feedbackRes->assertStatus(201);
 
         $this->actingAs($operator)
-            ->postJson('/api/v1/feedbacks/' . $feedbackRes->json('data.feedback_id') . '/respond', [
+            ->postJson('/api/v1/feedbacks/'.$feedbackRes->json('data.feedback_id').'/respond', [
                 'response_text' => 'Thank you for visiting!',
             ])
             ->assertStatus(201)
@@ -109,11 +109,11 @@ class SmartStationApiTest extends TestCase
         $this->actingAs($investor)->getJson('/api/v1/analytics/summary')->assertStatus(200);
 
         $this->actingAs($admin)->postJson('/api/v1/admin/gis-sites', [
-            'site_name'             => 'Zagazig-Site-Extra',
-            'latitude'              => 30.5700,
-            'longitude'             => 31.5000,
+            'site_name' => 'Zagazig-Site-Extra',
+            'latitude' => 30.5700,
+            'longitude' => 31.5000,
             'ahp_suitability_score' => 4.1,
-            'analysis_date'         => '2026-11-26',
+            'analysis_date' => '2026-11-26',
         ])->assertStatus(201);
     }
 }

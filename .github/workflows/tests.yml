@@ -38,9 +38,8 @@ jobs:
           cp .env.example .env
           php artisan key:generate
 
-      - name: Code style (Pint, informational)
+      - name: Code style (Pint)
         run: vendor/bin/pint --test
-        continue-on-error: true
 
       - name: Run tests
         run: php artisan test

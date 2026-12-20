@@ -88,4 +88,17 @@ class GisAndImportTest extends TestCase
         );
         $this->assertGreaterThan(0, $data['cng_recommendations']);
     }
+
+    public function test_ahp_command_reports_weights_cr_and_sensitivity(): void
+    {
+        $this->artisan('gis:ahp')
+            ->expectsOutputToContain('Criteria weights')
+            ->expectsOutputToContain('CR < 0.10')
+            ->assertExitCode(0);
+    }
+
+    public function test_ahp_command_fails_on_a_missing_file(): void
+    {
+        $this->artisan('gis:ahp', ['file' => 'database/data/does-not-exist.json'])->assertExitCode(1);
+    }
 }

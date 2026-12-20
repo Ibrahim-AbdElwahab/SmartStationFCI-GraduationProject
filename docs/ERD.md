@@ -14,7 +14,6 @@ erDiagram
     stations ||--o{ queue_statuses : "station_id"
     stations ||--o{ booking_tokens : "station_id"
     stations ||--o{ feedbacks : "station_id"
-    charger_pumps ||--o{ booking_tokens : "unit_id"
     feedbacks ||--o{ feedback_responses : "feedback_id"
 
     users {
@@ -52,17 +51,14 @@ erDiagram
         string queue_category "Empty|Low|Medium|Crowded|Unknown"
         int estimated_wait_mins
         string source_type "operator_manual|telemetry|booking_system|test_import"
-        timestamptz observed_at
+        timestamptz observed_at "microsecond precision"
     }
     booking_tokens {
         uuid booking_id PK
         uuid user_id FK
         uuid station_id FK
-        uuid unit_id FK
-        string booking_mode "scheduled_slot|queue_token"
+        string booking_mode "queue_token"
         string token_code UK
-        timestamptz slot_start_at
-        timestamptz slot_end_at
         timestamptz expires_at
         string status "Pending|Confirmed|Checked_In|No_Show|Expired|Cancelled"
     }

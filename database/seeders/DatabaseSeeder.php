@@ -33,31 +33,31 @@ class DatabaseSeeder extends Seeder
 
         // 3. Verified EV station that supports booking
         $station1 = Station::create([
-            'operator_id'          => $operator->user_id,
+            'operator_id' => $operator->user_id,
             'verified_by_admin_id' => $admin->user_id,
-            'candidate_site_id'    => $site1?->site_id,
-            'name'                 => 'Zagazig University EV Fast Hub',
-            'station_type'         => 'EV',
-            'address'              => 'University District, Zagazig, Sharqia',
-            'opening_hours'        => ['daily' => '24/7'],
-            'supports_booking'     => true,
-            'queue_capacity'       => 6,
-            'verification_status'  => 'Verified',
+            'candidate_site_id' => $site1?->site_id,
+            'name' => 'Zagazig University EV Fast Hub',
+            'station_type' => 'EV',
+            'address' => 'University District, Zagazig, Sharqia',
+            'opening_hours' => ['daily' => '24/7'],
+            'supports_booking' => true,
+            'queue_capacity' => 6,
+            'verification_status' => 'Verified',
         ]);
         $this->locate($station1, 31.4737, 30.5906);
 
         ChargerPump::create([
-            'station_id'               => $station1->station_id,
-            'unit_category'            => 'EV_Charger',
+            'station_id' => $station1->station_id,
+            'unit_category' => 'EV_Charger',
             'connector_or_nozzle_type' => 'CCS2',
             'power_kw_or_pressure_bar' => 120.00,
-            'availability_status'      => 'Available',
+            'availability_status' => 'Available',
         ]);
 
         StationService::create([
-            'station_id'   => $station1->station_id,
+            'station_id' => $station1->station_id,
             'service_type' => 'Cafe & Lounge',
-            'details'      => 'High-speed Wi-Fi and waiting lounge',
+            'details' => 'High-speed Wi-Fi and waiting lounge',
             'is_available' => true,
         ]);
 
@@ -65,37 +65,37 @@ class DatabaseSeeder extends Seeder
 
         // 4. Verified hybrid station (EV + CNG)
         $station2 = Station::create([
-            'operator_id'          => $operator->user_id,
+            'operator_id' => $operator->user_id,
             'verified_by_admin_id' => $admin->user_id,
-            'name'                 => 'Al-Massa Hybrid Energy Station',
-            'station_type'         => 'Hybrid',
-            'address'              => 'Belbeis Road, Zagazig, Sharqia',
-            'opening_hours'        => ['daily' => '06:00 - 02:00'],
-            'supports_booking'     => true,
-            'queue_capacity'       => 8,
-            'verification_status'  => 'Verified',
+            'name' => 'Al-Massa Hybrid Energy Station',
+            'station_type' => 'Hybrid',
+            'address' => 'Belbeis Road, Zagazig, Sharqia',
+            'opening_hours' => ['daily' => '06:00 - 02:00'],
+            'supports_booking' => true,
+            'queue_capacity' => 8,
+            'verification_status' => 'Verified',
         ]);
         $this->locate($station2, 31.5050, 30.5850);
 
         ChargerPump::create([
-            'station_id'               => $station2->station_id,
-            'unit_category'            => 'CNG_Pump',
+            'station_id' => $station2->station_id,
+            'unit_category' => 'CNG_Pump',
             'connector_or_nozzle_type' => 'NGV1',
             'power_kw_or_pressure_bar' => 200.00,
-            'availability_status'      => 'Available',
+            'availability_status' => 'Available',
         ]);
 
         $this->queue($station2, $operator, 'Medium', 12);
 
         // 5. Pending CNG station (to demo the admin verification flow)
         $station3 = Station::create([
-            'operator_id'         => $operator->user_id,
-            'name'                => 'El-Ahrar CNG Express',
-            'station_type'        => 'CNG',
-            'address'             => 'El-Ahrar Road, Zagazig, Sharqia',
-            'opening_hours'       => ['daily' => '24/7'],
-            'supports_booking'    => false,
-            'queue_capacity'      => 4,
+            'operator_id' => $operator->user_id,
+            'name' => 'El-Ahrar CNG Express',
+            'station_type' => 'CNG',
+            'address' => 'El-Ahrar Road, Zagazig, Sharqia',
+            'opening_hours' => ['daily' => '24/7'],
+            'supports_booking' => false,
+            'queue_capacity' => 4,
             'verification_status' => 'Pending',
         ]);
         $this->locate($station3, 31.4832, 30.5756);
@@ -105,10 +105,10 @@ class DatabaseSeeder extends Seeder
     {
         return User::create([
             'full_name' => $name,
-            'email'     => $email,
-            'phone'     => $phone,
-            'password'  => Hash::make('password123'),
-            'role'      => $role,
+            'email' => $email,
+            'phone' => $phone,
+            'password' => Hash::make('password123'),
+            'role' => $role,
         ]);
     }
 
@@ -123,12 +123,12 @@ class DatabaseSeeder extends Seeder
     private function queue(Station $station, User $reporter, string $category, int $waitMins): void
     {
         QueueStatus::create([
-            'station_id'          => $station->station_id,
+            'station_id' => $station->station_id,
             'reported_by_user_id' => $reporter->user_id,
-            'queue_category'      => $category,
+            'queue_category' => $category,
             'estimated_wait_mins' => $waitMins,
-            'source_type'         => 'operator_manual',
-            'observed_at'         => now(),
+            'source_type' => 'operator_manual',
+            'observed_at' => now(),
         ]);
     }
 }

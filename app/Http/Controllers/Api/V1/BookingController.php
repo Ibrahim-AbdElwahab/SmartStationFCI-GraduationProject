@@ -7,33 +7,32 @@ use App\Models\BookingToken;
 use App\Models\ChargerPump;
 use App\Models\Station;
 use App\Services\QueueService;
-use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
+/**
+ * Electronic Queue Token system.
+ * A booking is a token in the station's virtual queue — there are no time slots and no
+ * reservation of a specific charger/pump.
+ */
 class BookingController extends Controller
 {
-    private const ACTIVE_STATUSES = ['Pending', 'Confirmed'];
+    private const ACTIVE_STATUSES = QueueService::ACTIVE_STATUSES;
 
-    public function __construct(private readonly QueueService $queue)
-    {
-    }
+    public function __construct(private readonly QueueService $queue) {}
 
     /**
-     * Driver: Create a booking / queue token.
+     * Driver: take a queue token at a station.
      * Runs inside a transaction with a row lock on the station so that two drivers
      * cannot take the last place at the same time.
      */
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'station_id'    => ['required', 'uuid', 'exists:stations,station_id'],
-            'unit_id'       => ['nullable', 'uuid', 'exists:charger_pumps,unit_id'],
-            'booking_mode'  => ['required', 'in:scheduled_slot,queue_token'],
-            'slot_start_at' => ['required_if:booking_mode,scheduled_slot', 'nullable', 'date', 'after:now'],
-            'slot_end_at'   => ['required_if:booking_mode,scheduled_slot', 'nullable', 'date', 'after:slot_start_at'],
+            'station_id' => ['required', 'uuid', 'exists:stations,station_id'],
+            'booking_mode' => ['nullable', 'in:queue_token'],
         ]);
 
         $userId = $request->user()->user_id;
@@ -42,50 +41,30 @@ class BookingController extends Controller
             $station = Station::where('station_id', $validated['station_id'])->lockForUpdate()->first();
 
             if ($station->verification_status !== 'Verified') {
-                return $this->fail('Cannot book at an unverified station.', 422);
+                return $this->fail('Cannot take a queue token at an unverified station.', 422);
             }
 
-            if (!$station->supports_booking) {
-                return $this->fail('This station does not support advance booking or queue tokens.', 422);
+            if (! $station->supports_booking) {
+                return $this->fail('This station does not support electronic queue tokens.', 422);
             }
 
-            if (!empty($validated['unit_id'])) {
-                $unit = ChargerPump::where('unit_id', $validated['unit_id'])
-                    ->where('station_id', $station->station_id)
-                    ->first();
-
-                if (!$unit) {
-                    return $this->fail('Selected unit does not belong to this station.', 422);
-                }
-
-                if ($unit->availability_status === 'Unavailable') {
-                    return $this->fail('Selected charger/pump unit is currently out of service.', 422);
-                }
+            $units = ChargerPump::where('station_id', $station->station_id);
+            if ((clone $units)->exists() && ! (clone $units)->where('availability_status', '!=', 'Unavailable')->exists()) {
+                return $this->fail('All units at this station are currently out of service.', 422);
             }
 
-            // One active booking per driver per station
-            $existingActive = BookingToken::where('user_id', $userId)
+            $alreadyQueued = BookingToken::where('user_id', $userId)
                 ->where('station_id', $station->station_id)
                 ->whereIn('status', self::ACTIVE_STATUSES)
                 ->where('expires_at', '>', now())
                 ->exists();
 
-            if ($existingActive) {
-                return $this->fail('You already have an active booking token for this station.', 409);
+            if ($alreadyQueued) {
+                return $this->fail('You already have an active queue token for this station.', 409);
             }
 
-            $isScheduled = $validated['booking_mode'] === 'scheduled_slot';
-            $slotStart = $isScheduled ? Carbon::parse($validated['slot_start_at']) : null;
-            $slotEnd = $isScheduled ? Carbon::parse($validated['slot_end_at']) : null;
-
-            if ($isScheduled) {
-                $conflict = $this->slotConflict($station, $validated['unit_id'] ?? null, $slotStart, $slotEnd);
-                if ($conflict) {
-                    return $this->fail($conflict, 409);
-                }
-            } elseif ($station->queue_capacity > 0) {
+            if ($station->queue_capacity > 0) {
                 $activeTokens = BookingToken::where('station_id', $station->station_id)
-                    ->where('booking_mode', 'queue_token')
                     ->whereIn('status', self::ACTIVE_STATUSES)
                     ->where('expires_at', '>', now())
                     ->count();
@@ -95,81 +74,61 @@ class BookingController extends Controller
                 }
             }
 
-            $expiresAt = $isScheduled
-                ? $slotEnd->copy()->addMinutes(config('smartstation.slot_grace_minutes'))
-                : now()->addMinutes(config('smartstation.queue_token_ttl_minutes'));
-
             $booking = BookingToken::create([
-                'user_id'       => $userId,
-                'station_id'    => $station->station_id,
-                'unit_id'       => $validated['unit_id'] ?? null,
-                'booking_mode'  => $validated['booking_mode'],
-                'token_code'    => $this->generateTokenCode(),
-                'slot_start_at' => $slotStart,
-                'slot_end_at'   => $slotEnd,
-                'issued_at'     => now(),
-                'expires_at'    => $expiresAt,
-                'status'        => 'Confirmed',
+                'user_id' => $userId,
+                'station_id' => $station->station_id,
+                'booking_mode' => 'queue_token',
+                'token_code' => $this->generateTokenCode(),
+                'issued_at' => now(),
+                'expires_at' => now()->addMinutes((int) config('smartstation.queue_token_ttl_minutes')),
+                'status' => 'Confirmed',
             ]);
 
-            $this->queue->adjust((string) $station->station_id, config('smartstation.minutes_per_booking'));
+            $this->queue->refresh((string) $station->station_id);
 
             return response()->json([
                 'success' => true,
-                'message' => 'Booking token issued successfully.',
-                'data'    => $booking->load(['station:station_id,name,address', 'unit']),
+                'message' => 'Queue token issued successfully.',
+                'data' => $booking->load('station:station_id,name,address'),
             ], 201);
         });
     }
 
     /**
-     * Driver: List own bookings
+     * Driver: List own tokens
      */
     public function myBookings(Request $request): JsonResponse
     {
         $query = BookingToken::where('user_id', $request->user()->user_id)
-            ->with(['station:station_id,name,station_type,address', 'unit'])
+            ->with('station:station_id,name,station_type,address')
             ->latest();
 
         return $this->listResponse($request, $query, 'Driver bookings retrieved.');
     }
 
     /**
-     * Driver: Cancel an active booking
+     * Driver: Cancel an active token
      */
     public function cancel(Request $request, string $bookingId): JsonResponse
     {
-        $booking = BookingToken::where('booking_id', $bookingId)
+        $owned = BookingToken::where('booking_id', $bookingId)
             ->where('user_id', $request->user()->user_id)
-            ->first();
+            ->exists();
 
-        if (!$booking) {
+        if (! $owned) {
             return $this->fail('Booking not found.', 404);
         }
 
-        if (!in_array($booking->status, self::ACTIVE_STATUSES, true)) {
-            return $this->fail("Cannot cancel a booking with status '{$booking->status}'.", 422);
-        }
-
-        DB::transaction(function () use ($booking) {
-            $booking->update(['status' => 'Cancelled']);
-            $this->queue->adjust((string) $booking->station_id, -config('smartstation.minutes_per_booking'));
-        });
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Booking cancelled successfully.',
-            'data'    => $booking,
-        ]);
+        return $this->finish($bookingId, 'Cancelled', 'Booking cancelled successfully.');
     }
 
     /**
-     * Operator / Admin: List bookings for a specific station
+     * Operator / Admin: List tokens for a specific station
      */
     public function stationBookings(Request $request, string $stationId): JsonResponse
     {
         $station = Station::where('station_id', $stationId)->first();
-        if (!$station) {
+        if (! $station) {
             return $this->fail('Station not found.', 404);
         }
 
@@ -179,20 +138,20 @@ class BookingController extends Controller
         }
 
         $query = BookingToken::where('station_id', $stationId)
-            ->with(['user:user_id,full_name,phone', 'unit'])
+            ->with('user:user_id,full_name,phone')
             ->latest();
 
         return $this->listResponse($request, $query, 'Station bookings retrieved.');
     }
 
     /**
-     * Operator / Admin: Check-in driver or update booking status.
-     * Only active bookings (Pending / Confirmed) can be moved to a final status.
+     * Operator / Admin: check-in a driver or close a token.
+     * Only active tokens (Pending / Confirmed) can move to a final status.
      */
     public function updateStatus(Request $request, string $bookingId): JsonResponse
     {
         $booking = BookingToken::with('station')->where('booking_id', $bookingId)->first();
-        if (!$booking) {
+        if (! $booking) {
             return $this->fail('Booking not found.', 404);
         }
 
@@ -205,65 +164,49 @@ class BookingController extends Controller
             'status' => ['required', 'in:Checked_In,No_Show,Expired,Cancelled'],
         ]);
 
-        if (!in_array($booking->status, self::ACTIVE_STATUSES, true)) {
-            return $this->fail("Booking is already '{$booking->status}' and can no longer change.", 422);
-        }
-
-        DB::transaction(function () use ($booking, $validated) {
-            $booking->update(['status' => $validated['status']]);
-            $this->queue->adjust((string) $booking->station_id, -config('smartstation.minutes_per_booking'));
-        });
-
-        return response()->json([
-            'success' => true,
-            'message' => "Booking status updated to {$validated['status']}.",
-            'data'    => $booking,
-        ]);
+        return $this->finish($bookingId, $validated['status'], "Booking status updated to {$validated['status']}.");
     }
 
     /**
-     * Admin: List all bookings across all stations
+     * Admin: List all tokens across all stations
      */
     public function adminIndex(Request $request): JsonResponse
     {
-        $query = BookingToken::with(['user:user_id,full_name,phone', 'station:station_id,name,station_type', 'unit'])
+        $query = BookingToken::with(['user:user_id,full_name,phone', 'station:station_id,name,station_type'])
             ->latest();
 
         return $this->listResponse($request, $query, 'All bookings retrieved.');
     }
 
     /**
-     * Returns an error message when the requested slot cannot be served, otherwise null.
+     * Move an active token to a final status and release its place in the queue.
+     * The row is locked and re-read so that two concurrent requests (e.g. cancel + check-in)
+     * cannot both succeed.
      */
-    private function slotConflict(Station $station, ?string $unitId, Carbon $start, Carbon $end): ?string
+    private function finish(string $bookingId, string $status, string $message): JsonResponse
     {
-        $overlapping = BookingToken::where('station_id', $station->station_id)
-            ->where('booking_mode', 'scheduled_slot')
-            ->whereIn('status', self::ACTIVE_STATUSES)
-            ->where('slot_start_at', '<', $end)
-            ->where('slot_end_at', '>', $start);
+        return DB::transaction(function () use ($bookingId, $status, $message) {
+            $booking = BookingToken::where('booking_id', $bookingId)->lockForUpdate()->first();
 
-        if ($unitId) {
-            return (clone $overlapping)->where('unit_id', $unitId)->exists()
-                ? 'This unit is already booked for the selected time slot.'
-                : null;
-        }
+            if (! $booking) {
+                return $this->fail('Booking not found.', 404);
+            }
 
-        $units = ChargerPump::where('station_id', $station->station_id)
-            ->where('availability_status', '!=', 'Unavailable')
-            ->count();
+            if (! in_array($booking->status, self::ACTIVE_STATUSES, true)) {
+                return $this->fail("Booking is already '{$booking->status}' and can no longer change.", 422);
+            }
 
-        if ($units > 0 && $overlapping->count() >= $units) {
-            return 'All units at this station are booked for the selected time slot.';
-        }
+            $booking->update(['status' => $status]);
+            $this->queue->refresh((string) $booking->station_id);
 
-        return null;
+            return response()->json(['success' => true, 'message' => $message, 'data' => $booking]);
+        });
     }
 
     private function generateTokenCode(): string
     {
         do {
-            $code = 'SS-' . strtoupper(Str::random(6));
+            $code = 'SS-'.strtoupper(Str::random(6));
         } while (BookingToken::where('token_code', $code)->exists());
 
         return $code;

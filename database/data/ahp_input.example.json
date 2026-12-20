@@ -1,0 +1,14 @@
+{
+  "_note": "EXAMPLE ONLY - replace criteria, matrix and site scores with the team's real AHP inputs.",
+  "criteria": ["Land suitability", "Solar radiation", "Distance to main roads"],
+  "matrix": [
+    [1,   3,   5],
+    [0.3333333333, 1, 3],
+    [0.2, 0.3333333333, 1]
+  ],
+  "sites": {
+    "Site A": {"land": 5.0, "solar": 4.4, "road": 3.0},
+    "Site B": {"land": 4.4, "solar": 4.4, "road": 4.0},
+    "Site C": {"land": 3.5, "solar": 4.9, "road": 4.5}
+  }
+}

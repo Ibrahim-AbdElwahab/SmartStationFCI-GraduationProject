@@ -12,7 +12,9 @@ class User extends Authenticatable
     use HasApiTokens, HasUuids, Notifiable;
 
     protected $primaryKey = 'user_id';
+
     public $incrementing = false;
+
     protected $keyType = 'string';
 
     protected $fillable = [
