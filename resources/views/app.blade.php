@@ -1029,6 +1029,9 @@
             </main>
         </div>
 
+        <!-- ==================== OPERATOR PORTAL VIEWS ==================== -->
+<div v-if="portal === 'operator'" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 lg:grid-cols-12 gap-6"><aside class="lg:col-span-3 bg-white border border-slate-200 rounded-3xl p-4 h-fit space-y-1.5"><div class="px-3 py-2"><div class="font-extrabold text-brand text-base">بوابة مشغّل المحطة</div><div class="text-xs text-slate-400">إدارة المحطات والطابور والتذاكر</div></div><button @click="operatorPage = 'stations'" :class="operatorPage === 'stations' ? 'bg-brand-light text-brand font-bold' : 'text-slate-600 hover:bg-slate-50'" class="w-full text-right px-4 py-3 rounded-xl text-sm">محطاتي وتسجيل محطة (@{{ operatorStations.length }})</button><button @click="operatorPage = 'operations'" :class="operatorPage === 'operations' ? 'bg-brand-light text-brand font-bold' : 'text-slate-600 hover:bg-slate-50'" class="w-full text-right px-4 py-3 rounded-xl text-sm">الوحدات والخدمات والطابور</button><button @click="operatorPage = 'bookings'" :class="operatorPage === 'bookings' ? 'bg-brand-light text-brand font-bold' : 'text-slate-600 hover:bg-slate-50'" class="w-full text-right px-4 py-3 rounded-xl text-sm">حجوزات المحطة (@{{ operatorBookings.length }})</button><button @click="operatorPage = 'feedbacks'" :class="operatorPage === 'feedbacks' ? 'bg-brand-light text-brand font-bold' : 'text-slate-600 hover:bg-slate-50'" class="w-full text-right px-4 py-3 rounded-xl text-sm">الشكاوى والتقييمات (@{{ operatorFeedbacks.length }})</button></aside><main class="lg:col-span-9 space-y-6"><div v-if="operatorStations.length" class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div class="text-sm font-bold text-slate-700">المحطة المحددة للإدارة:</div><select v-model="selectedOperatorStationId" @change="loadOperatorStationBookings()" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-sm font-bold text-slate-800"><option v-for="st in operatorStations" :key="st.station_id" :value="st.station_id">@{{ st.name }} (@{{ st.verification_status === 'Verified' ? 'معتمدة' : 'قيد المراجعة' }})</option></select></div><div v-if="operatorPage === 'stations'" class="space-y-6"><div class="grid grid-cols-1 md:grid-cols-2 gap-4"><div v-for="st in operatorStations" :key="st.station_id" class="bg-white border border-slate-200 rounded-3xl p-5 space-y-3"><div class="flex items-center justify-between"><span class="text-xs font-bold px-3 py-1 rounded-full" :class="st.verification_status === 'Verified' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'">@{{ st.verification_status === 'Verified' ? 'معتمدة' : 'قيد اعتماد الإدارة' }}</span><span class="text-xs font-bold text-slate-500">@{{ formatType(st.station_type) }}</span></div><div class="font-extrabold text-lg text-slate-900">@{{ st.name }}</div><div class="text-xs text-slate-500">@{{ st.address }}</div><div class="flex items-center gap-4 text-xs text-slate-600 pt-2 border-t border-slate-100"><span>الوحدات: <b>@{{ (st.charger_pumps || []).length }}</b></span><span>الخدمات: <b>@{{ (st.services || []).length }}</b></span><span>الطابور: <b>@{{ st.latest_queue_status?.queue_category || 'Empty' }}</b></span></div></div></div><div class="bg-white border border-slate-200 rounded-3xl p-6 space-y-4"><h2 class="text-lg font-extrabold text-slate-900">+ تسجيل محطة جديدة</h2><div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm"><div><label class="block text-xs font-bold text-slate-600 mb-1">اسم المحطة</label><input v-model="newStationForm.name" type="text" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2" /></div><div><label class="block text-xs font-bold text-slate-600 mb-1">نوع المحطة</label><select v-model="newStationForm.station_type" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"><option value="EV">شحن كهربائي (EV)</option><option value="CNG">غاز طبيعي (CNG)</option><option value="Hybrid">محطة هجينة (Hybrid)</option></select></div><div class="sm:col-span-2"><label class="block text-xs font-bold text-slate-600 mb-1">العنوان</label><input v-model="newStationForm.address" type="text" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2" /></div><div><label class="block text-xs font-bold text-slate-600 mb-1">خط العرض (Latitude)</label><input v-model.number="newStationForm.latitude" type="number" step="0.0001" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2" /></div><div><label class="block text-xs font-bold text-slate-600 mb-1">خط الطول (Longitude)</label><input v-model.number="newStationForm.longitude" type="number" step="0.0001" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2" /></div><div><label class="block text-xs font-bold text-slate-600 mb-1">سعة الطابور</label><input v-model.number="newStationForm.queue_capacity" type="number" min="1" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2" /></div><div class="flex items-center gap-2 pt-5"><input id="opSupBook" v-model="newStationForm.supports_booking" type="checkbox" class="w-4 h-4" /><label for="opSupBook" class="text-xs font-bold text-slate-700">تفعيل حجز تذاكر الطابور الإلكتروني</label></div></div><button @click="createOperatorStation()" class="bg-brand text-white font-bold text-sm px-6 py-2.5 rounded-xl hover:opacity-95">حفظ وإرسال المحطة</button></div></div><div v-if="operatorPage === 'operations' && selectedOperatorStation" class="space-y-6"><div class="bg-white border border-slate-200 rounded-3xl p-6 space-y-4"><div class="flex items-center justify-between"><h2 class="text-lg font-extrabold text-slate-900">تحديث حالة الطابور المباشر</h2><span class="text-xs bg-slate-100 px-3 py-1 rounded-full font-bold text-slate-700">الحالة الحالية: @{{ selectedOperatorStation.latest_queue_status?.queue_category || 'Empty' }} (@{{ selectedOperatorStation.latest_queue_status?.estimated_wait_mins ?? 0 }} دقيقة)</span></div><div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm"><select v-model="queueUpdateForm.queue_category" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"><option value="Empty">فارغ (Empty)</option><option value="Low">خفيف (Low)</option><option value="Medium">متوسط (Medium)</option><option value="Crowded">مزدحم (Crowded)</option></select><input v-model.number="queueUpdateForm.estimated_wait_mins" type="number" min="0" max="300" placeholder="وقت الانتظار بالدقائق" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2" /><button @click="submitQueueStatus()" class="bg-brand text-white font-bold rounded-xl px-4 py-2">تحديث الطابور الآن</button></div></div><div class="bg-white border border-slate-200 rounded-3xl p-6 space-y-4"><h2 class="text-lg font-extrabold text-slate-900">وحدات الشحن والطلمبات</h2><div class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-sm"><select v-model="newUnitForm.unit_category" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"><option value="EV_Charger">EV_Charger</option><option value="CNG_Pump">CNG_Pump</option></select><input v-model="newUnitForm.connector_or_nozzle_type" type="text" placeholder="CCS2 / Type 2 / NGV1" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2" /><input v-model.number="newUnitForm.power_kw_or_pressure_bar" type="number" min="0" placeholder="kW / bar" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2" /><button @click="addOperatorUnit()" class="bg-slate-900 text-white font-bold rounded-xl px-4 py-2">+ إضافة وحدة</button></div><div class="divide-y divide-slate-100"><div v-for="u in (selectedOperatorStation.charger_pumps || [])" :key="u.unit_id" class="py-3 flex flex-wrap items-center justify-between gap-2 text-sm"><div><span class="font-bold text-slate-800">@{{ u.connector_or_nozzle_type }}</span> <span class="text-xs text-slate-500 mx-2">@{{ u.unit_category }}</span> <span v-if="u.power_kw_or_pressure_bar" class="text-xs text-brand font-bold">@{{ u.power_kw_or_pressure_bar }}</span></div><select :value="u.availability_status" @change="toggleUnitStatus(u.unit_id, $event.target.value)" class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-bold"><option value="Available">متاح (Available)</option><option value="Occupied">مشغول (Occupied)</option><option value="Unavailable">خارج الخدمة (Unavailable)</option></select></div></div></div><div class="bg-white border border-slate-200 rounded-3xl p-6 space-y-4"><h2 class="text-lg font-extrabold text-slate-900">خدمات ومرافق المحطة</h2><div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm"><input v-model="newServiceForm.service_type" type="text" placeholder="اسم الخدمة" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2" /><input v-model="newServiceForm.details" type="text" placeholder="تفاصيل إضافية" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2" /><button @click="addOperatorService()" class="bg-slate-900 text-white font-bold rounded-xl px-4 py-2">+ إضافة خدمة</button></div><div class="flex flex-wrap gap-2"><button v-for="srv in (selectedOperatorStation.services || [])" :key="srv.service_id" @click="toggleServiceAvailability(srv)" :class="srv.is_available ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'" class="border px-3 py-1.5 rounded-xl text-xs font-bold">@{{ srv.service_type }} (@{{ srv.is_available ? 'متاح' : 'معطّل' }})</button></div></div></div><div v-if="operatorPage === 'bookings'" class="bg-white border border-slate-200 rounded-3xl p-6 space-y-4"><h2 class="text-lg font-extrabold text-slate-900">تذاكر الحجز للمحطة المحددة</h2><div v-if="!operatorBookings.length" class="text-sm text-slate-500 py-6 text-center">لا توجد حجوزات مسجلة لهذه المحطة حالياً.</div><div v-else class="divide-y divide-slate-100"><div v-for="bk in operatorBookings" :key="bk.booking_id" class="py-3 flex flex-wrap items-center justify-between gap-3 text-sm"><div><span class="font-extrabold text-brand">@{{ bk.token_code }}</span> <span class="text-slate-700 font-bold mx-2">@{{ bk.user?.full_name || 'سائق' }}</span> <span class="text-xs text-slate-400">@{{ bk.user?.phone }}</span></div><div class="flex items-center gap-2"><span class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">@{{ bk.status }}</span><template v-if="bk.status === 'Confirmed' || bk.status === 'Pending'"><button @click="updateOperatorBooking(bk.booking_id, 'Checked_In')" class="bg-emerald-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg">Check-In</button><button @click="updateOperatorBooking(bk.booking_id, 'No_Show')" class="bg-amber-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg">لم يحضر</button><button @click="updateOperatorBooking(bk.booking_id, 'Cancelled')" class="bg-rose-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg">إلغاء</button></template></div></div></div></div><div v-if="operatorPage === 'feedbacks'" class="bg-white border border-slate-200 rounded-3xl p-6 space-y-4"><h2 class="text-lg font-extrabold text-slate-900">شكاوى وتقييمات السائقين على محطاتك</h2><div v-if="!operatorFeedbacks.length" class="text-sm text-slate-500 py-6 text-center">لا توجد شكاوى أو تقييمات مسجلة حتى الآن.</div><div v-else class="space-y-4"><div v-for="fb in operatorFeedbacks" :key="fb.feedback_id" class="border border-slate-200 rounded-2xl p-4 space-y-2 text-sm"><div class="flex flex-wrap items-center justify-between gap-2"><div class="font-bold text-slate-800">@{{ fb.station?.name }} - <span class="text-slate-500">@{{ fb.user?.full_name }}</span></div><span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700">@{{ fb.category }} - @{{ fb.ticket_status }}</span></div><p class="text-slate-700">@{{ fb.comment_text }}</p><div v-for="r in (fb.responses || [])" :key="r.response_id" class="bg-emerald-50 text-emerald-900 text-xs p-2.5 rounded-xl"><b>رد المشغّل:</b> @{{ r.response_text }}</div><div class="flex gap-2 pt-1"><input v-model="operatorReplyText[fb.feedback_id]" type="text" placeholder="اكتب ردك على السائق..." class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs" /><button @click="respondOperatorFeedback(fb.feedback_id)" class="bg-brand text-white text-xs font-bold px-4 py-1.5 rounded-xl">إرسال الرد</button></div></div></div></div></main></div>
+
         <!-- ==================== FOOTER (EXACT FIGMA STYLE) ==================== -->
         <footer class="bg-[#094D2B] text-white mt-16">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 py-10 flex flex-col md:flex-row items-center justify-between gap-6">
@@ -1056,6 +1059,7 @@
             <button @click="quickLogin('driver@smartstation.eg', 'customer')" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold">سائق (Driver)</button>
             <button @click="quickLogin('admin@smartstation.eg', 'admin')" class="px-2.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 font-bold">بوابة الإدارة (Admin)</button>
             <button @click="quickLogin('investor@smartstation.eg', 'investor')" class="px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 font-bold">بوابة المستثمر (Investor)</button>
+            <button @click="quickLogin('operator@smartstation.eg', 'operator')" class="px-2.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 font-bold">مشغّل محطة (Operator)</button>
         </div>
         <div v-else class="fixed bottom-4 left-4 z-40 bg-white text-slate-800 p-3 rounded-2xl shadow-2xl border border-slate-200 flex flex-wrap items-center gap-2 text-xs">
             <template v-if="currentUser">
@@ -1082,7 +1086,17 @@
                     portal: 'customer',
                     customerPage: 'home',
                     adminPage: 'dashboard',
-                    investorPage: 'dashboard',
+                                        investorPage: 'dashboard',
+                    operatorPage: 'stations',
+                    operatorStations: [],
+                    selectedOperatorStationId: '',
+                    operatorBookings: [],
+                    operatorFeedbacks: [],
+                    operatorReplyText: {},
+                    newStationForm: { name: '', station_type: 'EV', address: '', latitude: 30.5877, longitude: 31.5020, supports_booking: true, queue_capacity: 10 },
+                    newUnitForm: { unit_category: 'EV_Charger', connector_or_nozzle_type: 'CCS2', power_kw_or_pressure_bar: 120 },
+                    newServiceForm: { service_type: 'كافيه واستراحة', details: '' },
+                    queueUpdateForm: { queue_category: 'Low', estimated_wait_mins: 5 },
                     investorFilterType: 'ALL',
                     selectedCandidate: null,
                     savedInvestments: JSON.parse(localStorage.getItem('ss_investor_saved') || '[]'),
@@ -1135,7 +1149,10 @@
                     maps: {}
                 };
             },
-            computed: {
+                        computed: {
+                selectedOperatorStation() {
+                    return this.operatorStations.find(s => s.station_id === this.selectedOperatorStationId) || this.operatorStations[0] || null;
+                },
                 filteredGisSites() {
                     if (this.investorFilterType === 'ALL') return this.gisSites;
                     return this.gisSites.filter(s => s.station_type === this.investorFilterType);
@@ -1222,7 +1239,7 @@
                     this.loginForm.password = '';
                     this.notify(`أهلاً ${this.currentUser.full_name}`);
                     const role = this.currentUser.role;
-                    this.switchPortal(role === 'System_Admin' ? 'admin' : (role === 'Investor' ? 'investor' : 'customer'));
+                    this.switchPortal(role === 'System_Admin' ? 'admin' : (role === 'Investor' ? 'investor' : (role === 'Station_Operator' ? 'operator' : 'customer')));
                 },
                 async logout() {
                     try { await this.api('/auth/logout', { method: 'POST' }); } catch (e) { /* token may already be expired */ }
@@ -1248,6 +1265,8 @@
                         await this.loadAdminData();
                     } else if (target === 'investor') {
                         await this.loadInvestorData();
+                    } else if (target === 'operator') {
+                        await this.loadOperatorData();
                     } else {
                         this.$nextTick(() => this.renderMap(this.customerPage === 'home' ? 'homeMap' : 'fullMap'));
                     }
@@ -1562,6 +1581,97 @@
                 },
                 isInvestmentSaved(siteId) {
                     return this.savedInvestments.includes(siteId);
+                },
+                                async loadOperatorData() {
+                    if (!this.token || !['Station_Operator', 'System_Admin'].includes(this.currentUser?.role)) {
+                        await this.ensureLogin('operator@smartstation.eg', 'operator');
+                        return;
+                    }
+                    const [stRes, fbRes] = await Promise.all([
+                        this.api('/operator/stations'),
+                        this.api('/operator/feedbacks')
+                    ]);
+                    this.operatorStations = stRes.data || [];
+                    this.operatorFeedbacks = fbRes.data || [];
+                    if (!this.selectedOperatorStationId && this.operatorStations.length) {
+                        this.selectedOperatorStationId = this.operatorStations[0].station_id;
+                    }
+                    await this.loadOperatorStationBookings();
+                },
+                async loadOperatorStationBookings() {
+                    if (!this.selectedOperatorStationId) return;
+                    const res = await this.api(`/operator/stations/${this.selectedOperatorStationId}/bookings`);
+                    this.operatorBookings = Array.isArray(res.data) ? res.data : (res.data?.data || []);
+                },
+                async createOperatorStation() {
+                    await this.api('/stations', { method: 'POST', body: JSON.stringify(this.newStationForm) });
+                    this.notify('تم تسجيل المحطة وإرسالها لاعتماد الإدارة!');
+                    this.newStationForm.name = '';
+                    this.newStationForm.address = '';
+                    await this.loadOperatorData();
+                },
+                async submitQueueStatus() {
+                    if (!this.selectedOperatorStationId) return;
+                    await this.api(`/stations/${this.selectedOperatorStationId}/queue-status`, {
+                        method: 'POST',
+                        body: JSON.stringify(this.queueUpdateForm)
+                    });
+                    this.notify('تم تحديث حالة الطابور بنجاح');
+                    await this.loadOperatorData();
+                },
+                async addOperatorUnit() {
+                    if (!this.selectedOperatorStationId) return;
+                    await this.api(`/stations/${this.selectedOperatorStationId}/units`, {
+                        method: 'POST',
+                        body: JSON.stringify(this.newUnitForm)
+                    });
+                    this.notify('تمت إضافة الوحدة بنجاح');
+                    await this.loadOperatorData();
+                },
+                async toggleUnitStatus(unitId, status) {
+                    await this.api(`/units/${unitId}/status`, {
+                        method: 'PATCH',
+                        body: JSON.stringify({ availability_status: status })
+                    });
+                    this.notify('تم تحديث حالة الوحدة');
+                    await this.loadOperatorData();
+                },
+                async addOperatorService() {
+                    if (!this.selectedOperatorStationId || !this.newServiceForm.service_type) return;
+                    await this.api(`/stations/${this.selectedOperatorStationId}/services`, {
+                        method: 'POST',
+                        body: JSON.stringify(this.newServiceForm)
+                    });
+                    this.notify('تمت إضافة الخدمة للمحطة');
+                    this.newServiceForm.details = '';
+                    await this.loadOperatorData();
+                },
+                async toggleServiceAvailability(srv) {
+                    await this.api(`/services/${srv.service_id}`, {
+                        method: 'PATCH',
+                        body: JSON.stringify({ is_available: !srv.is_available })
+                    });
+                    this.notify('تم تحديث حالة الخدمة');
+                    await this.loadOperatorData();
+                },
+                async updateOperatorBooking(bookingId, status) {
+                    await this.api(`/bookings/${bookingId}/status`, {
+                        method: 'PATCH',
+                        body: JSON.stringify({ status })
+                    });
+                    this.notify(`تم تحديث حالة الحجز إلى ${status}`);
+                    await this.loadOperatorStationBookings();
+                },
+                async respondOperatorFeedback(feedbackId) {
+                    const text = this.operatorReplyText[feedbackId];
+                    if (!text) return;
+                    await this.api(`/feedbacks/${feedbackId}/respond`, {
+                        method: 'POST',
+                        body: JSON.stringify({ response_text: text, ticket_status: 'Resolved' })
+                    });
+                    this.operatorReplyText[feedbackId] = '';
+                    this.notify('تم إرسال الرد وإغلاق الشكوى');
+                    await this.loadOperatorData();
                 },
                 exportInvestorCsv() {
                     const headers = ['Rank', 'Site Name', 'Type', 'Corridor', 'AHP Score', 'Solar Score', 'Land Score', 'Nearest Operating Station', 'Distance (km)'];
